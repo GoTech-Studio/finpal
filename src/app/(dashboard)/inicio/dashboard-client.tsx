@@ -792,11 +792,13 @@ function DashboardView({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-high/50"
+        className="flex items-start sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60"
       >
-        <div>
-          <h1 className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight">Panel de control</h1>
-          <p className="text-xs text-on-surface-variant mt-0.5">
+        <div className="min-w-0">
+          <h1 className="font-heading text-2xl sm:text-[1.65rem] font-extrabold text-on-surface tracking-tight leading-tight">
+            Panel de control
+          </h1>
+          <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
             {tipoEspacio === "personal"
               ? "Cuentas, ingresos, gastos y flujo del mes."
               : tipoEspacio === "prestamos"
@@ -804,52 +806,57 @@ function DashboardView({
               : "Finanzas personales, liquidez y préstamos."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {tipoEspacio !== "prestamos" && (
-            <>
-              <button
-                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all cursor-pointer"
-                type="button"
-                onClick={() => openModal("movement", { movementType: "ingreso" })}
-              >
-                <ArrowDownLeft className="w-3.5 h-3.5" />
-                <span>Ingreso</span>
-              </button>
-              <button
-                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-xs transition-all cursor-pointer"
-                type="button"
-                onClick={() => openModal("movement", { movementType: "gasto" })}
-              >
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                <span>Gasto</span>
-              </button>
-            </>
-          )}
-          {tipoEspacio !== "personal" && (
-            <>
-              <button
-                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all cursor-pointer"
-                type="button"
-                onClick={() => openModal("payment")}
-              >
-                <ReceiptText className="w-3.5 h-3.5 text-primary" />
-                <span>Cobro</span>
-              </button>
-              <button
-                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs transition-all cursor-pointer"
-                type="button"
-                onClick={() => openModal("loan")}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Préstamo</span>
-              </button>
-            </>
-          )}
+
+        {/* Acciones rápidas en desktop (en móvil viven en el botón + del dock inferior) + utilidades siempre visibles */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex items-center gap-2">
+            {tipoEspacio !== "prestamos" && (
+              <>
+                <button
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-emerald-500/10 border border-surface-container-high/80 hover:border-emerald-500/35 text-emerald-700 dark:text-emerald-400 font-semibold text-xs transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => openModal("movement", { movementType: "ingreso" })}
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5" />
+                  <span>Ingreso</span>
+                </button>
+                <button
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-rose-500/10 border border-surface-container-high/80 hover:border-rose-500/35 text-rose-600 dark:text-rose-400 font-semibold text-xs transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => openModal("movement", { movementType: "gasto" })}
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>Gasto</span>
+                </button>
+              </>
+            )}
+            {tipoEspacio !== "personal" && (
+              <>
+                <button
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => openModal("payment")}
+                >
+                  <ReceiptText className="w-3.5 h-3.5 text-primary" />
+                  <span>Cobro</span>
+                </button>
+                <button
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs shadow-xs transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => openModal("loan")}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Préstamo</span>
+                </button>
+              </>
+            )}
+          </div>
+
           {tipoEspacio !== "personal" && (
             <button
               type="button"
               onClick={onOpenSimulador}
-              className="p-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
               title="Simulador de préstamo"
               aria-label="Simulador de préstamo"
             >
@@ -859,7 +866,7 @@ function DashboardView({
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="p-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
             title="Personalizar panel"
             aria-label="Personalizar panel"
           >
@@ -988,32 +995,30 @@ function DashboardView({
                   ];
 
             return (
-              <div key={w.id} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              <div key={w.id} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {kpiCards.map((kpi, i) => {
                   const Ic = kpi.icon;
                   return (
                     <motion.div
-                      className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 border border-surface-container-high/70 shadow-2xs flex flex-col justify-between hover:shadow-xs transition-shadow"
+                      className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 border border-surface-container-high/80 hover:border-primary/30 transition-colors flex flex-col justify-between gap-2.5"
                       key={kpi.label}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.04 }}
+                      transition={{ delay: i * 0.03 }}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-on-surface-variant font-mono truncate">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-on-surface-variant truncate">
                           {kpi.label}
                         </span>
-                        <div className={`w-8 h-8 rounded-xl ${kpi.colorClass} flex items-center justify-center shrink-0`}>
-                          <Ic className="w-4 h-4" />
-                        </div>
+                        <Ic className="w-4 h-4 text-primary/75 shrink-0" />
                       </div>
-                      <div className="mt-3">
-                        <div className="font-heading text-lg sm:text-2xl font-extrabold text-on-surface tracking-tight truncate">
+                      <div>
+                        <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums truncate">
                           {money(kpi.value)}
                         </div>
-                        <div className="mt-2 pt-2 border-t border-surface-container-low text-[10px] sm:text-[11px] text-on-surface-variant font-medium truncate">
+                        <p className="mt-1 text-[11px] text-outline truncate tabular-nums">
                           {kpi.sub}
-                        </div>
+                        </p>
                       </div>
                     </motion.div>
                   );
@@ -1037,259 +1042,152 @@ function DashboardView({
               return null;
             }
             return (
-              <div key={w.id} className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <WalletCards className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface">
-                        Deudores y préstamos prioritarios
-                      </h2>
-                      <p className="text-xs text-on-surface-variant hidden sm:block">
-                        Préstamos activos más cercanos a vencimiento o en estado de cobro.
-                      </p>
-                    </div>
+              <section key={w.id} className="space-y-3">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="font-heading text-base font-bold text-on-surface tracking-tight truncate">
+                      Préstamos activos
+                    </h2>
+                    <span className="text-xs font-mono text-outline tabular-nums">
+                      ({prestamos.length})
+                    </span>
                   </div>
                   <Link
                     href="/prestamos"
-                    className="px-3 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold border border-surface-container-high/50 transition-colors inline-flex items-center gap-1.5"
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
                   >
                     <span>Ver todos</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-surface-container-lowest text-[10px] font-mono font-bold">
-                      {prestamos.length}
-                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
 
                 {prestamos.length === 0 ? (
-                  <div className="rounded-2xl bg-surface-container-low/50 border border-dashed border-surface-container-high p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <h4 className="font-heading text-sm font-bold text-on-surface">
-                          Primeros pasos en FinPal
-                        </h4>
-                        <p className="text-xs text-on-surface-variant mt-0.5">
-                          Configura tu cartera en 3 pasos simples para empezar a registrar cobros.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openModal("loan")}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Registrar primer préstamo</span>
-                      </button>
+                  <div className="rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h4 className="font-heading text-sm font-bold text-on-surface">
+                        Aún no tienes préstamos registrados
+                      </h4>
+                      <p className="text-xs text-on-surface-variant mt-0.5">
+                        Registra un préstamo o venta en cuotas para seguir fechas de cobro e intereses.
+                      </p>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                      <Link
-                        href="/cuentas"
-                        className="p-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 hover:border-primary/40 transition-colors flex items-start gap-2.5"
-                      >
-                        <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
-                          1
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-on-surface">Crea una cuenta</p>
-                          <p className="text-[11px] text-on-surface-variant">
-                            Efectivo o banco ({cuentas.length} {cuentas.length === 1 ? "activa" : "activas"})
-                          </p>
-                        </div>
-                      </Link>
-                      <Link
-                        href="/contactos"
-                        className="p-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 hover:border-primary/40 transition-colors flex items-start gap-2.5"
-                      >
-                        <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
-                          2
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-on-surface">Agrega un contacto</p>
-                          <p className="text-[11px] text-on-surface-variant">
-                            Deudores con datos cifrados
-                          </p>
-                        </div>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openModal("loan")}
-                        className="p-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 hover:border-primary/40 transition-colors flex items-start gap-2.5 text-left cursor-pointer"
-                      >
-                        <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
-                          3
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-on-surface">Registra el préstamo</p>
-                          <p className="text-[11px] text-on-surface-variant">
-                            Define tasa y fecha de cobro
-                          </p>
-                        </div>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openModal("loan")}
+                      className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Nuevo préstamo</span>
+                    </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {prestamosToShow.map((p, i) => {
+                  <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y divide-surface-container-low">
+                    {prestamosToShow.map((p) => {
                       const contactoNombre = rel(p.contactos)?.nombre ?? "—";
                       const balance = loanBalance(p);
                       const principal = Number(p.monto_principal) || 0;
-                      const pagado = Math.max(0, principal - balance);
-                      const pctAmortizado = principal > 0 ? Math.min(100, Math.round((pagado / principal) * 100)) : 0;
                       const isLate = p.estado === "atrasado";
                       const isPaid = p.estado === "pagado";
+                      const dueText = p.vence_hoy
+                        ? "Vence hoy"
+                        : isLate
+                        ? `Atraso ${p.dias_atraso}d`
+                        : p.fecha_proximo_pago
+                        ? formatDateEs(p.fecha_proximo_pago)
+                        : `Día ${p.dia_pago}`;
 
                       return (
-                        <motion.div
+                        <div
                           key={p.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.22, delay: Math.min(i * 0.04, 0.2) }}
-                          className="bg-surface-container-low/40 hover:bg-surface-container-low/80 border border-surface-container-high/70 hover:border-primary/40 rounded-2xl p-4 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between group overflow-hidden"
+                          onClick={() => onOpenKardex(p.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onOpenKardex(p.id);
+                            }
+                          }}
+                          className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors cursor-pointer group"
                         >
-                          <div>
-                            {/* Header del préstamo */}
-                            <div className="flex items-start justify-between gap-2 mb-3">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <ContactAvatar
-                                  name={contactoNombre}
-                                  size={36}
-                                  className="rounded-full shadow-2xs shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <h4 className="font-bold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
-                                    {contactoNombre}
-                                  </h4>
-                                  <p className="text-xs text-on-surface-variant truncate">{p.nombre}</p>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                {p.notas && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onVerNota("Notas del préstamo", `${contactoNombre} · ${p.nombre}`, p.notas)}
-                                    className="p-1 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors cursor-pointer"
-                                    title="Ver nota completa"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-primary" />
-                                  </button>
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <ContactAvatar
+                              name={contactoNombre}
+                              size={36}
+                              className="rounded-full shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p className="font-semibold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                                  {contactoNombre}
+                                </p>
+                                {isLate && (
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-atrasado shrink-0">
+                                    <span className="safari-dot-red" aria-hidden="true" />
+                                    Atraso
+                                  </span>
                                 )}
-                                {isLate ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold badge-atrasado">
-                                    Con atraso
-                                  </span>
-                                ) : isPaid ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold badge-saldado">
-                                    Saldado
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold badge-al-dia">
-                                    Al día
+                                {p.vence_hoy && !isLate && (
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-amber shrink-0">
+                                    <span className="safari-dot-amber" aria-hidden="true" />
+                                    Hoy
                                   </span>
                                 )}
                               </div>
-                            </div>
-
-                            {/* Barra visual de amortización */}
-                            <div className="space-y-1 mb-2">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-on-surface-variant font-medium">Amortizado</span>
-                                <span className="font-mono font-semibold text-on-surface">{pctAmortizado}%</span>
-                              </div>
-                              <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all duration-500 ${
-                                    isPaid ? "bg-teal-500" : isLate ? "bg-rose-500" : "bg-primary"
-                                  }`}
-                                  style={{ width: `${pctAmortizado}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Cifras clave y micro-píldoras */}
-                            <div className="space-y-2 mb-3">
-                              <div className="flex items-baseline justify-between">
-                                <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Saldo por cobrar</span>
-                                <span className="font-mono font-extrabold text-base text-primary">
-                                  {money(balance > 0 ? balance : principal)}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="tech-pill font-mono">Orig: {money(principal)}</span>
-                                {p.cobra_interes ? (
-                                  <span className="tech-pill font-mono">+{p.tasa_interes_mensual}%</span>
-                                ) : (
-                                  <span className="tech-pill">Sin int.</span>
-                                )}
-                                <span className={`tech-pill ${
-                                  p.vence_hoy
-                                    ? "border-amber-500/50 text-amber-600 dark:text-amber-400 font-semibold bg-amber-500/10"
-                                    : isLate
-                                    ? "border-rose-500/50 text-rose-600 dark:text-rose-400 font-semibold bg-rose-500/10"
-                                    : ""
-                                }`}>
-                                  {p.vence_hoy
-                                    ? "¡Vence hoy!"
-                                    : isLate
-                                    ? `${p.meses_atrasados > 0 ? `${p.meses_atrasados} ${p.meses_atrasados === 1 ? "cuota atrasada" : "cuotas atrasadas"}` : "Con atraso"} (${p.dias_atraso} ${p.dias_atraso === 1 ? "día" : "días"})`
-                                    : p.fecha_proximo_pago
-                                    ? `Vence: ${formatDateEs(p.fecha_proximo_pago)}`
-                                    : `Día ${p.dia_pago}`}
-                                </span>
-                              </div>
+                              <p className="text-xs text-on-surface-variant truncate mt-0.5">
+                                {p.nombre} · <span className={isLate ? "text-error font-medium" : ""}>{dueText}</span>
+                              </p>
                             </div>
                           </div>
 
-                          {/* Botones de acción */}
-                          <div className="pt-2 border-t border-surface-container-high/40 flex items-center justify-between gap-2 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => onOpenKardex(p.id)}
-                              className="text-on-surface-variant hover:text-primary font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                            >
-                              <span>Expediente</span>
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            </button>
+                          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                            <div className="text-right">
+                              <p className="font-mono text-sm font-bold text-on-surface tabular-nums">
+                                {money(balance > 0 ? balance : principal)}
+                              </p>
+                              <p className="text-[11px] text-outline hidden sm:block">
+                                {isPaid ? "Saldado" : p.cobra_interes ? `+${p.tasa_interes_mensual}% mes` : "Sin interés"}
+                              </p>
+                            </div>
                             {!isPaid && (
                               <button
                                 type="button"
-                                onClick={() => openModal("payment", { loanId: p.id })}
-                                className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openModal("payment", { loanId: p.id });
+                                }}
+                                className="h-8 px-3 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer shrink-0"
                               >
-                                <ReceiptText className="w-3.5 h-3.5" />
-                                <span>Cobrar</span>
+                                Cobrar
                               </button>
                             )}
                           </div>
-                        </motion.div>
+                        </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
+              </section>
             );
           }
 
           if (w.id === "movimientos" && movimientos.length > 0) {
             return (
-              <div key={w.id} className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <ArrowLeftRight className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface">Movimientos recientes</h2>
-                      <p className="text-xs text-on-surface-variant hidden sm:block">Últimos ingresos, gastos y cobros registrados.</p>
-                    </div>
-                  </div>
-                  <Link href="/movimientos" className="text-xs font-bold text-primary hover:underline">
-                    Ver todos
+              <section key={w.id} className="space-y-3">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
+                    Movimientos recientes
+                  </h2>
+                  <Link
+                    href="/movimientos"
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    <span>Ver todos</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
-                <div className="space-y-2">
+
+                <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y divide-surface-container-low">
                   {movimientos.slice(0, 5).map((m) => {
                     const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
                       || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
@@ -1300,38 +1198,26 @@ function DashboardView({
                     return (
                       <div
                         key={m.id}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low/40 hover:bg-surface-container-low/80 border border-surface-container-high/40 transition-colors"
+                        className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-container-low/50 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs ${
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                             isPositive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
                           }`}>
                             {isPositive ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="text-xs font-bold text-on-surface truncate max-w-full">{fixSpanishEncoding(m.descripcion || badge.label)}</p>
-                              <span className={`inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold border ${badge.badgeClass}`}>
-                                {badge.label}
-                              </span>
-                              {m.descripcion && m.descripcion.length > 25 && (
-                                <button
-                                  type="button"
-                                  onClick={() => onVerNota("Detalle de movimiento", badge.label, m.descripcion)}
-                                  className="text-[10px] text-primary hover:underline font-semibold cursor-pointer"
-                                >
-                                  Ver más
-                                </button>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-on-surface-variant truncate">
+                            <p className="text-sm font-medium text-on-surface truncate">
+                              {fixSpanishEncoding(m.descripcion || badge.label)}
+                            </p>
+                            <p className="text-xs text-on-surface-variant truncate">
                               {formatDateEs(m.ocurrido_en)} · {cuentaNombre}
                             </p>
                           </div>
                         </div>
-                        <span className={`font-mono text-xs sm:text-sm font-bold shrink-0 whitespace-nowrap ${
+                        <span className={`font-mono text-sm font-bold shrink-0 whitespace-nowrap tabular-nums ${
                           isPositive ? "text-primary" : "text-rose-600 dark:text-rose-400"
                         }`}>
                           {isPositive ? "+" : "−"}{money(Number(m.monto))}
@@ -1340,29 +1226,39 @@ function DashboardView({
                     );
                   })}
                 </div>
-              </div>
+              </section>
             );
           }
 
           if (w.id === "cuentas" && cuentas.length > 0) {
             return (
-              <div key={w.id} className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
-                  <h2 className="font-heading text-base font-bold text-on-surface">Cuentas de dinero</h2>
-                  <Link href="/cuentas" className="text-xs font-bold text-primary hover:underline">Ver todas</Link>
+              <section key={w.id} className="space-y-3">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
+                    Cuentas
+                  </h2>
+                  <Link
+                    href="/cuentas"
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    <span>Ver todas</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-surface-container-low grid grid-cols-1 sm:grid-cols-3">
                   {cuentas.slice(0, 3).map((c) => (
-                    <div key={c.id} className="p-3.5 rounded-xl border border-surface-container-high/60 bg-surface-container-low/40 flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase text-on-surface-variant">{c.tipo}</span>
-                        <p className="font-bold text-sm text-on-surface">{c.nombre}</p>
+                    <div key={c.id} className="p-4 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-on-surface truncate">{c.nombre}</p>
+                        <span className="text-[11px] text-outline capitalize">{c.tipo}</span>
                       </div>
-                      <p className="font-mono text-sm font-bold text-primary">{money(c.saldo)}</p>
+                      <p className="font-mono text-sm font-bold text-primary tabular-nums shrink-0">
+                        {money(c.saldo)}
+                      </p>
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             );
           }
 
@@ -1445,6 +1341,9 @@ function ContactosView({
     await cargarArchivados();
   };
 
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(12);
+
   const contactosFiltrados = useMemo(() => {
     return contactos.filter((c) => {
       const allLoans = prestamos.filter((l) => rel(l.contactos)?.id === c.id);
@@ -1466,6 +1365,13 @@ function ContactosView({
     });
   }, [contactos, prestamos, filtroEstado, busqueda]);
 
+  const totalPaginas = Math.max(1, Math.ceil(contactosFiltrados.length / porPagina));
+  const paginaClamped = Math.min(pagina, totalPaginas);
+  const contactosPaginados = useMemo(
+    () => contactosFiltrados.slice((paginaClamped - 1) * porPagina, paginaClamped * porPagina),
+    [contactosFiltrados, paginaClamped, porPagina]
+  );
+
   return (
     <div className="space-y-6">
       <motion.div
@@ -1475,7 +1381,7 @@ function ContactosView({
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60"
       >
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-on-surface">Contactos & Deudores</h1>
+          <h1 className="font-heading text-2xl font-extrabold text-on-surface">Contactos</h1>
           <p className="text-xs text-on-surface-variant mt-0.5">Directorio de personas, historial crediticio, deudas activas y contacto directo.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1596,7 +1502,7 @@ function ContactosView({
       ) : viewMode === "grid" ? (
         /* VISTA 1: Cuadrícula de Tarjetas Tech Minimalistas */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {contactosFiltrados.map((c, i) => {
+          {contactosPaginados.map((c, i) => {
             const allLoans = prestamos.filter((l) => rel(l.contactos)?.id === c.id);
             const activeLoans = allLoans.filter((l) => l.estado === "activo" || l.estado === "atrasado");
             const paidLoans = allLoans.filter((l) => l.estado === "pagado");
@@ -1742,7 +1648,7 @@ function ContactosView({
       ) : (
         /* VISTA 2: Lista Compacta Tech */
         <div className="space-y-2.5">
-          {contactosFiltrados.map((c, i) => {
+          {contactosPaginados.map((c, i) => {
             const allLoans = prestamos.filter((l) => rel(l.contactos)?.id === c.id);
             const activeLoans = allLoans.filter((l) => l.estado === "activo" || l.estado === "atrasado");
             const paidLoans = allLoans.filter((l) => l.estado === "pagado");
@@ -1854,49 +1760,123 @@ function ContactosView({
             );
           })}
         </div>
-      )}    </div>
+      )}
+
+      <PaginationBar
+        totalItems={contactosFiltrados.length}
+        page={paginaClamped}
+        pageSize={porPagina}
+        onPageChange={setPagina}
+        onPageSizeChange={setPorPagina}
+        options={[12, 24, 48]}
+      />    </div>
   );
 }
 
-function EstadoPrestamoSelect({
-  estado,
-  nombre,
-  onChange,
+function PaginationBar({
+  totalItems,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  options = [9, 18, 30],
 }: {
-  estado: "activo" | "pagado" | "atrasado" | "cancelado";
-  nombre: string;
-  onChange: (nuevoEstado: "activo" | "pagado" | "atrasado" | "cancelado") => void;
+  totalItems: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
+  options?: number[];
 }) {
-  const dotCls =
-    estado === "atrasado"
-      ? "safari-dot-red"
-      : estado === "pagado"
-      ? "safari-dot-blue"
-      : estado === "cancelado"
-      ? "w-1.5 h-1.5 rounded-full bg-slate-400"
-      : "safari-dot-green";
+  if (totalItems <= options[0]) return null;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(safePage * pageSize, totalItems);
+
+  const goTo = (next: number) => {
+    onPageChange(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
-    <div className="has-custom-chevron relative inline-flex items-center shrink-0">
-      <span className={`absolute left-2.5 pointer-events-none ${dotCls}`} />
-      <select
-        value={estado}
-        onChange={(event) => onChange(event.target.value as "activo" | "pagado" | "atrasado" | "cancelado")}
-        className={`no-bg-chevron appearance-none w-[124px] pl-5.5 pr-6 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-all focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs ${
-          estado === "atrasado" ? "badge-atrasado" :
-          estado === "pagado" ? "badge-saldado" :
-          estado === "cancelado" ? "badge-neutral" :
-          "badge-al-dia"
-        }`}
-        aria-label={`Estado de ${nombre}`}
-      >
-        <option value="activo" className="bg-surface text-on-surface">Al día</option>
-        <option value="atrasado" className="bg-surface text-on-surface">Atrasado</option>
-        <option value="pagado" className="bg-surface text-on-surface">Saldado</option>
-        <option value="cancelado" className="bg-surface text-on-surface">Cancelado</option>
-      </select>
-      <ChevronDown className="w-3 h-3 absolute right-2 pointer-events-none text-current opacity-70" />
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-surface-container-high/50 text-xs text-on-surface-variant">
+      <div className="flex items-center gap-3">
+        <span className="tabular-nums">
+          Mostrando <strong className="text-on-surface">{start}–{end}</strong> de{" "}
+          <strong className="text-on-surface">{totalItems}</strong>
+        </span>
+        <select
+          aria-label="Elementos por página"
+          value={pageSize}
+          onChange={(e) => {
+            onPageSizeChange(Number(e.target.value));
+            onPageChange(1);
+          }}
+          className="h-8 pl-2.5 pr-7 rounded-lg bg-surface-container-lowest border border-surface-container-high/70 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+        >
+          {options.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt} / pág.
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => goTo(Math.max(1, safePage - 1))}
+          disabled={safePage <= 1}
+          aria-label="Página anterior"
+          className="h-8 px-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high/70 text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Anterior</span>
+        </button>
+
+        <span className="px-2.5 font-mono text-xs font-semibold text-on-surface tabular-nums">
+          {safePage} / {totalPages}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => goTo(Math.min(totalPages, safePage + 1))}
+          disabled={safePage >= totalPages}
+          aria-label="Página siguiente"
+          className="h-8 px-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high/70 text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+        >
+          <span className="hidden sm:inline">Siguiente</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
+  );
+}
+
+function EstadoPrestamoBadge({
+  estado,
+}: {
+  estado: "activo" | "pagado" | "atrasado" | "cancelado";
+}) {
+  const meta =
+    estado === "atrasado"
+      ? { label: "Con atraso", dot: "safari-dot-red", badge: "badge-atrasado" }
+      : estado === "pagado"
+      ? { label: "Saldado", dot: "safari-dot-blue", badge: "badge-saldado" }
+      : estado === "cancelado"
+      ? { label: "Cancelado", dot: "w-1.5 h-1.5 rounded-full bg-slate-400", badge: "badge-neutral" }
+      : { label: "Al día", dot: "safari-dot-green", badge: "badge-al-dia" };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 whitespace-nowrap ${meta.badge}`}
+    >
+      <span className={meta.dot} aria-hidden="true" />
+      <span>{meta.label}</span>
+    </span>
   );
 }
 
@@ -1996,6 +1976,9 @@ function PrestamosView({
     };
   }, [prestamos]);
 
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(9);
+
   const displayed = useMemo(() => {
     return baseDisplayed.filter((l) => {
       if (filtroTipoRegistro !== "todos") {
@@ -2016,6 +1999,13 @@ function PrestamosView({
       return true;
     });
   }, [baseDisplayed, tab, subFiltro, filtroTipoRegistro, busqueda]);
+
+  const totalPaginas = Math.max(1, Math.ceil(displayed.length / porPagina));
+  const paginaClamped = Math.min(pagina, totalPaginas);
+  const displayedPaginados = useMemo(
+    () => displayed.slice((paginaClamped - 1) * porPagina, paginaClamped * porPagina),
+    [displayed, paginaClamped, porPagina]
+  );
 
   return (
     <div className="space-y-6">
@@ -2044,197 +2034,153 @@ function PrestamosView({
         </div>
       </motion.div>
 
-      {/* Resumen rápido de cartera: Total prestado, activo, mora e intereses */}
+      {/* Resumen rápido de cartera */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, delay: 0.02 }}
-        className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
+        transition={{ duration: 0.22 }}
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
       >
-        <div className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-on-surface-variant font-mono">
-              Total Prestado Activo
-            </span>
-            <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <HandCoins className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-on-surface-variant truncate">Activo por cobrar</span>
+            <HandCoins className="w-4 h-4 text-primary/75 shrink-0" />
           </div>
-          <div className="mt-2">
-            <div className="font-heading text-lg sm:text-2xl font-extrabold text-primary tracking-tight">
+          <div>
+            <div className="font-heading text-xl sm:text-2xl font-extrabold text-primary tracking-tight tabular-nums">
               {money(metricasCartera.capitalEnCalle)}
             </div>
-            <div className="mt-1 text-[11px] text-on-surface-variant">
-              {metricasCartera.activosCount} {metricasCartera.activosCount === 1 ? "préstamo activo" : "préstamos activos"} en curso
-            </div>
+            <p className="mt-1 text-[11px] text-outline tabular-nums">
+              {metricasCartera.activosCount} {metricasCartera.activosCount === 1 ? "activo" : "activos"}
+            </p>
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-on-surface-variant font-mono">
-              Colocado Histórico
-            </span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-3.5 h-3.5" />
-            </div>
+        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-on-surface-variant truncate">Colocado histórico</span>
+            <TrendingUp className="w-4 h-4 text-primary/75 shrink-0" />
           </div>
-          <div className="mt-2">
-            <div className="font-heading text-lg sm:text-2xl font-extrabold text-on-surface tracking-tight">
+          <div>
+            <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums">
               {money(metricasCartera.capitalHistoricoTotal)}
             </div>
-            <div className="mt-1 text-[11px] text-on-surface-variant">
-              {prestamos.length} {prestamos.length === 1 ? "préstamo histórico" : "préstamos históricos"} otorgados
-            </div>
+            <p className="mt-1 text-[11px] text-outline tabular-nums">
+              {prestamos.length} registrados
+            </p>
           </div>
         </div>
 
-        <div className={`bg-surface-container-lowest border rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between ${
-          metricasCartera.atrasadosCount > 0 ? "border-rose-500/40 bg-rose-500/[0.02]" : "border-surface-container-high/70"
+        <div className={`bg-surface-container-lowest border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2 ${
+          metricasCartera.atrasadosCount > 0 ? "border-rose-500/35" : "border-surface-container-high/80"
         }`}>
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-on-surface-variant font-mono">
-              En Mora / Retraso
-            </span>
-            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-              metricasCartera.atrasadosCount > 0 ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-surface-container text-on-surface-variant"
-            }`}>
-              <AlertCircle className="w-3.5 h-3.5" />
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-on-surface-variant truncate">En atraso</span>
+            <AlertCircle className={`w-4 h-4 shrink-0 ${
+              metricasCartera.atrasadosCount > 0 ? "text-rose-500" : "text-outline"
+            }`} />
           </div>
-          <div className="mt-2">
-            <div className={`font-heading text-lg sm:text-2xl font-extrabold tracking-tight ${
+          <div>
+            <div className={`font-heading text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums ${
               metricasCartera.atrasadosCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-on-surface"
             }`}>
               {money(metricasCartera.capitalEnMora)}
             </div>
-            <div className="mt-1 text-[11px] text-on-surface-variant">
+            <p className="mt-1 text-[11px] text-outline tabular-nums">
               {metricasCartera.atrasadosCount > 0
-                ? `${metricasCartera.atrasadosCount} ${metricasCartera.atrasadosCount === 1 ? "préstamo con atraso" : "préstamos con atraso"}`
-                : "Cartera 100% al día"}
-            </div>
+                ? `${metricasCartera.atrasadosCount} con atraso`
+                : "Cartera al día"}
+            </p>
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-on-surface-variant font-mono">
-              Interés Cobrado
-            </span>
+        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-on-surface-variant truncate">Interés cobrado</span>
             <Link
               href="/reportes"
-              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
-              title="Ver análisis visual y gráficos de cartera"
+              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold shrink-0"
+              title="Ver gráficos de cartera"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Gráficos</span>
             </Link>
           </div>
-          <div className="mt-2">
-            <div className="font-heading text-lg sm:text-2xl font-extrabold text-on-surface tracking-tight">
+          <div>
+            <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums">
               {money(metricasCartera.interesCobradoTotal)}
             </div>
-            <div className="mt-1 text-[11px] text-on-surface-variant">
+            <p className="mt-1 text-[11px] text-outline">
               Rendimiento acumulado
-            </div>
+            </p>
           </div>
         </div>
       </motion.div>
 
-      {/* Tabs activos / saldados + Buscador + Conmutador de vista */}
+      {/* Barra unificada de filtros + buscador */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, delay: 0.03 }}
-        className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3"
+        transition={{ duration: 0.22, delay: 0.02 }}
+        className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 bg-surface-container-low p-1 rounded-xl w-full sm:w-fit">
+          <div className="inline-flex items-center gap-1 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50">
             <button
               type="button"
               onClick={() => setTab("activos")}
-              className={`px-4 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
-                tab === "activos" ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface"
+              className={`h-7 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                tab === "activos" ? "bg-surface-container-lowest text-primary shadow-2xs" : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              Por cobrar
-              {activos.length > 0 && (
-                <span className={`ml-1.5 text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  tab === "activos" ? "bg-white/20" : "bg-surface-container text-on-surface-variant"
-                }`}>{activos.length}</span>
-              )}
+              Por cobrar {activos.length > 0 && <span className="ml-1 font-mono opacity-75">{activos.length}</span>}
             </button>
             <button
               type="button"
               onClick={() => setTab("pagados")}
-              className={`px-4 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all text-center cursor-pointer ${
-                tab === "pagados" ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface"
+              className={`h-7 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                tab === "pagados" ? "bg-surface-container-lowest text-primary shadow-2xs" : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              Saldados
-              {pagados.length > 0 && (
-                <span className={`ml-1.5 text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  tab === "pagados" ? "bg-white/20" : "bg-surface-container text-on-surface-variant"
-                }`}>{pagados.length}</span>
-              )}
+              Saldados {pagados.length > 0 && <span className="ml-1 font-mono opacity-75">{pagados.length}</span>}
             </button>
           </div>
 
           {tab === "activos" && (
-            <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
-              {[
-                { id: "todos", label: "Todos" },
-                { id: "al_dia", label: "Al día" },
-                { id: "atrasados", label: "Con atraso" },
-                { id: "vencen_hoy", label: "Vencen hoy" },
-              ].map((sf) => (
-                <button
-                  key={sf.id}
-                  type="button"
-                  onClick={() => setSubFiltro(sf.id as typeof subFiltro)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                    subFiltro === sf.id
-                      ? "bg-surface-container-lowest text-on-surface shadow-2xs"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  {sf.label}
-                </button>
-              ))}
-            </div>
+            <select
+              aria-label="Filtrar por estado"
+              value={subFiltro}
+              onChange={(e) => setSubFiltro(e.target.value as typeof subFiltro)}
+              className="h-9 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+            >
+              <option value="todos">Estado: Todos</option>
+              <option value="al_dia">Al día</option>
+              <option value="atrasados">Con atraso</option>
+              <option value="vencen_hoy">Vencen hoy</option>
+            </select>
           )}
 
-          <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
-            {[
-              { id: "todos", label: "Todo tipo" },
-              { id: "prestamo", label: "Préstamos" },
-              { id: "venta_credito", label: "Ventas a crédito" },
-            ].map((tf) => (
-              <button
-                key={tf.id}
-                type="button"
-                onClick={() => setFiltroTipoRegistro(tf.id as typeof filtroTipoRegistro)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  filtroTipoRegistro === tf.id
-                    ? "bg-surface-container-lowest text-primary shadow-2xs"
-                    : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {tf.label}
-              </button>
-            ))}
-          </div>
+          <select
+            aria-label="Filtrar por tipo de registro"
+            value={filtroTipoRegistro}
+            onChange={(e) => setFiltroTipoRegistro(e.target.value as typeof filtroTipoRegistro)}
+            className="h-9 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+          >
+            <option value="todos">Tipo: Todos</option>
+            <option value="prestamo">Solo préstamos</option>
+            <option value="venta_credito">Ventas a crédito</option>
+          </select>
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex items-center gap-2 w-full lg:w-auto">
+          <div className="relative flex-1 lg:w-60">
+            <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar deudor o concepto..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs text-on-surface focus:outline-none focus:border-primary"
+              placeholder="Buscar contacto o concepto..."
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-base sm:text-xs text-on-surface placeholder:text-outline/75 focus:outline-none focus:border-primary"
             />
             {busqueda && (
               <button
@@ -2247,22 +2193,22 @@ function PrestamosView({
             )}
           </div>
 
-          {/* Selector de modo: Cuadrícula visual vs Lista compacta */}
-          <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl shrink-0">
+          <div className="flex items-center gap-0.5 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50 shrink-0 h-9">
             <button
               type="button"
               onClick={() => {
                 setViewMode("grid");
                 try { localStorage.setItem("finpal_prestamos_view", "grid"); } catch {}
               }}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-all cursor-pointer ${
                 viewMode === "grid"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Vista en tarjetas ricas e interactivas"
+              title="Vista en tarjetas"
+              aria-label="Vista en tarjetas"
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -2270,32 +2216,28 @@ function PrestamosView({
                 setViewMode("compact");
                 try { localStorage.setItem("finpal_prestamos_view", "compact"); } catch {}
               }}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-all cursor-pointer ${
                 viewMode === "compact"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Vista compacta en lista"
+              title="Vista en lista"
+              aria-label="Vista en lista"
             >
-              <List className="w-4 h-4" />
+              <List className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </motion.div>
 
       {vencenHoy.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.26, delay: 0.05 }}
-          className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-amber-900 dark:text-amber-200"
-        >
-          <Calendar className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <p className="text-xs">
-            <strong>{vencenHoy.length} {vencenHoy.length === 1 ? "préstamo vence" : "préstamos vencen"} hoy.</strong>{" "}
-            Es el día de abono esperado; si no registras un cobro hoy, mañana aparecerá automáticamente como atrasado.
+        <div className="flex items-center gap-2 px-1 text-xs text-amber-700 dark:text-amber-300">
+          <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+          <p>
+            <strong className="font-semibold">{vencenHoy.length} {vencenHoy.length === 1 ? "préstamo vence" : "préstamos vencen"} hoy</strong>
+            <span className="text-on-surface-variant"> · Si no registras el cobro hoy, mañana pasará a atraso.</span>
           </p>
-        </motion.div>
+        </div>
       )}
 
       {/* Lista vacía */}
@@ -2316,7 +2258,7 @@ function PrestamosView({
       ) : viewMode === "grid" ? (
         /* VISTA 1: Cuadrícula de Tarjetas Tech Minimalistas */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {displayed.map((l, i) => {
+          {displayedPaginados.map((l, i) => {
             const nombre = rel(l.contactos)?.nombre ?? "—";
             const isPaid = l.estado === "pagado" || l.estado === "cancelado";
             const saldo = loanBalance(l);
@@ -2336,17 +2278,17 @@ function PrestamosView({
                 }`}
               >
                 {/* Cabecera de la tarjeta: Contacto + Estado */}
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <ContactAvatar name={nombre} size={40} className="rounded-full shadow-2xs shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h4 className="font-bold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
                         {nombre}
                       </h4>
                       <button
                         type="button"
                         onClick={() => onOpenKardex(l.id)}
-                        className="text-xs text-on-surface-variant font-medium truncate block hover:text-primary hover:underline transition-colors text-left"
+                        className="text-xs text-on-surface-variant font-medium truncate block max-w-full hover:text-primary hover:underline transition-colors text-left cursor-pointer"
                         title="Abrir expediente del préstamo"
                       >
                         {l.nombre}
@@ -2355,74 +2297,82 @@ function PrestamosView({
                   </div>
 
                   <div className="shrink-0">
-                    <EstadoPrestamoSelect
-                      estado={l.estado}
-                      nombre={l.nombre}
-                      onChange={(nuevoEstado) => onStatusChange(l.id, nuevoEstado)}
-                    />
+                    <EstadoPrestamoBadge estado={l.estado} />
                   </div>
                 </div>
 
                 {/* Saldo y Amortización Visual Compacta */}
-                <div className="space-y-1.5 py-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider">
-                      {tab === "activos" ? "Saldo por cobrar" : "Capital saldado"}
-                    </span>
-                    <span className="font-mono text-lg sm:text-xl font-extrabold text-primary">
-                      {isPaid ? money(pagadoCap) : money(saldo)}
-                    </span>
-                  </div>
-
-                  {/* Micro-barra de amortización */}
-                  <div className="h-1.5 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex">
-                    <div
-                      className="h-full bg-primary rounded-full transition-all duration-300"
-                      style={{ width: `${pctAmortizado}%` }}
-                    />
-                  </div>
-
-                  {/* Micro-píldoras monocromáticas de stack / tech (como la referencia) */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    {l.tipo_registro === "venta_credito" && (
-                      <span className="tech-pill border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
-                        Venta a crédito
+                <div className="space-y-3 py-1">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-on-surface-variant font-medium">
+                        {tab === "activos" ? "Saldo por cobrar" : "Capital saldado"}
                       </span>
-                    )}
-                    <span className="tech-pill font-mono">{pctAmortizado}% amortizado</span>
-                    <span className="tech-pill font-mono">Orig: {money(principal)}</span>
-                    {l.cobra_interes ? (
-                      <span className="tech-pill font-mono">{l.tasa_interes_mensual}% mensual</span>
-                    ) : (
-                      <span className="tech-pill">Sin interés</span>
-                    )}
-                    <span className={`tech-pill ${
-                      l.vence_hoy
-                        ? "border-amber-500/50 text-amber-600 dark:text-amber-400 font-semibold bg-amber-500/10"
-                        : l.meses_atrasados > 0
-                        ? "border-rose-500/50 text-rose-600 dark:text-rose-400 font-semibold bg-rose-500/10"
-                        : ""
-                    }`}>
-                      {l.vence_hoy
-                        ? "¡Vence hoy!"
-                        : l.meses_atrasados > 0
-                        ? `${l.meses_atrasados} ${l.meses_atrasados === 1 ? "cuota atrasada" : "cuotas atrasadas"} (${l.dias_atraso} ${l.dias_atraso === 1 ? "día" : "días"})`
-                        : l.fecha_proximo_pago
-                        ? `Vence: ${formatDateEs(l.fecha_proximo_pago)}`
-                        : "Al día"}
-                    </span>
-                    {l.notas && (
-                      <button
-                        type="button"
-                        onClick={() => onVerNota("Notas del préstamo", `${nombre} · ${l.nombre}`, l.notas)}
-                        className="tech-pill hover:border-primary/40 cursor-pointer"
-                        title="Ver notas"
-                      >
-                        <FileText className="w-3 h-3 text-primary shrink-0" />
-                        <span className="truncate max-w-[100px]">{l.notas}</span>
-                      </button>
-                    )}
+                      <span className="font-heading text-lg sm:text-xl font-extrabold text-primary tabular-nums">
+                        {isPaid ? money(pagadoCap) : money(saldo)}
+                      </span>
+                    </div>
+
+                    {/* Micro-barra de amortización */}
+                    <div className="h-1.5 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex">
+                      <div
+                        className="h-full bg-primary rounded-full transition-all duration-300"
+                        style={{ width: `${pctAmortizado}%` }}
+                      />
+                    </div>
                   </div>
+
+                  {/* Mini-grilla 2×2 clave-valor (estilo Mercury / Stripe, cero globos) */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 pt-1 text-xs">
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Original</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {money(principal)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Interés</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {l.cobra_interes ? `${l.tasa_interes_mensual}% mensual` : "Sin interés"}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Amortizado</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {pctAmortizado}%{l.tipo_registro === "venta_credito" ? " · Crédito" : ""}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Próximo cobro</span>
+                      <span className={`font-medium tabular-nums block truncate ${
+                        l.vence_hoy
+                          ? "text-amber-600 dark:text-amber-400 font-semibold"
+                          : l.meses_atrasados > 0
+                          ? "text-rose-600 dark:text-rose-400 font-semibold"
+                          : "text-on-surface"
+                      }`}>
+                        {l.vence_hoy
+                          ? "¡Vence hoy!"
+                          : l.meses_atrasados > 0
+                          ? `${l.meses_atrasados} venc. (${l.dias_atraso}d)`
+                          : l.fecha_proximo_pago
+                          ? formatDateEs(l.fecha_proximo_pago)
+                          : "Al día"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {l.notas && (
+                    <button
+                      type="button"
+                      onClick={() => onVerNota("Notas del préstamo", `${nombre} · ${l.nombre}`, l.notas)}
+                      className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant hover:text-primary transition-colors cursor-pointer max-w-full"
+                      title="Ver nota completa"
+                    >
+                      <FileText className="w-3 h-3 text-primary shrink-0" />
+                      <span className="truncate">{l.notas}</span>
+                    </button>
+                  )}
 
                   {/* Desglose explícito de fechas vencidas para eliminar necesidad de calcular */}
                   {l.meses_atrasados > 0 && (() => {
@@ -2495,7 +2445,7 @@ function PrestamosView({
       ) : (
         /* VISTA 2: Lista Compacta Tech */
         <div className="space-y-2.5">
-          {displayed.map((l, i) => {
+          {displayedPaginados.map((l, i) => {
             const nombre = rel(l.contactos)?.nombre ?? "—";
             const isPaid = l.estado === "pagado" || l.estado === "cancelado";
             const saldo = loanBalance(l);
@@ -2587,11 +2537,7 @@ function PrestamosView({
                     </span>
                   </div>
 
-                  <EstadoPrestamoSelect
-                    estado={l.estado}
-                    nombre={l.nombre}
-                    onChange={(nuevoEstado) => onStatusChange(l.id, nuevoEstado)}
-                  />
+                  <EstadoPrestamoBadge estado={l.estado} />
                 </div>
 
                 {/* Acciones */}
@@ -2632,6 +2578,14 @@ function PrestamosView({
           })}
         </div>
       )}
+
+      <PaginationBar
+        totalItems={displayed.length}
+        page={paginaClamped}
+        pageSize={porPagina}
+        onPageChange={setPagina}
+        onPageSizeChange={setPorPagina}
+      />
 
       {prestamoAAnular && (() => {
         const deudorNombre = rel(prestamoAAnular.contactos)?.nombre ?? "Deudor";
@@ -2713,6 +2667,9 @@ function PagosView({
     }
   });
 
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(9);
+
   const pagosFiltrados = useMemo(() => {
     const thisMonthPrefix = new Date().toISOString().slice(0, 7);
     return pagos.filter((p) => {
@@ -2739,6 +2696,13 @@ function PagosView({
       return true;
     });
   }, [pagos, filtroTiempo, busqueda]);
+
+  const totalPaginas = Math.max(1, Math.ceil(pagosFiltrados.length / porPagina));
+  const paginaClamped = Math.min(pagina, totalPaginas);
+  const pagosPaginados = useMemo(
+    () => pagosFiltrados.slice((paginaClamped - 1) * porPagina, paginaClamped * porPagina),
+    [pagosFiltrados, paginaClamped, porPagina]
+  );
 
   const handleConfirmAnular = async () => {
     if (!pagoAAnular || !espacioId) return;
@@ -2873,7 +2837,7 @@ function PagosView({
       ) : viewMode === "grid" ? (
         /* VISTA 1: Cuadrícula de Cobros Tech Minimalista */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {pagosFiltrados.map((p, i) => {
+          {pagosPaginados.map((p, i) => {
             const prestamo = rel(p.prestamos);
             const contacto = rel(prestamo?.contactos);
             const isLate = p.fecha_esperada && p.recibido_en > p.fecha_esperada;
@@ -2928,46 +2892,57 @@ function PagosView({
                 </div>
 
                 {/* Monto Total Cobrado */}
-                <div className="space-y-1.5 py-1">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider">
-                      Monto Cobrado
+                <div className="space-y-3 py-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-on-surface-variant font-medium">
+                      Monto cobrado
                     </span>
-                    <span className="font-mono text-xl font-extrabold text-primary">
+                    <span className="font-heading text-xl font-extrabold text-primary tabular-nums">
                       {money(Number(p.monto_total))}
                     </span>
                   </div>
 
-                  {/* Micro-píldoras monocromáticas de desglose */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="tech-pill font-mono">
-                      Cap: {money(Number(p.monto_principal))}
-                    </span>
-                    {Number(p.monto_interes) > 0 && (
-                      <span className="tech-pill font-mono text-emerald-600 dark:text-emerald-400">
-                        Int: {money(Number(p.monto_interes))}
+                  {/* Mini-grilla 2×2 clave-valor (sin globos) */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Capital</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {money(Number(p.monto_principal))}
                       </span>
-                    )}
-                    {rel(p.cuentas_dinero)?.nombre && (
-                      <span className="tech-pill">
-                        {rel(p.cuentas_dinero)?.nombre}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Interés</span>
+                      <span className={`font-medium tabular-nums block truncate ${
+                        Number(p.monto_interes) > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-on-surface-variant"
+                      }`}>
+                        {Number(p.monto_interes) > 0 ? `+${money(Number(p.monto_interes))}` : "—"}
                       </span>
-                    )}
-                    <span className="tech-pill font-mono">
-                      {formatDateEs(p.recibido_en)}
-                    </span>
-                    {p.notas && (
-                      <button
-                        type="button"
-                        onClick={() => onVerNota("Notas del cobro", `${contacto?.nombre ?? "—"} · ${formatDateEs(p.recibido_en)}`, p.notas)}
-                        className="tech-pill hover:border-primary/40 cursor-pointer"
-                        title="Ver notas"
-                      >
-                        <FileText className="w-3 h-3 text-primary shrink-0" />
-                        <span className="truncate max-w-[100px]">{p.notas}</span>
-                      </button>
-                    )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Cuenta</span>
+                      <span className="font-medium text-on-surface block truncate">
+                        {rel(p.cuentas_dinero)?.nombre ?? "—"}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Fecha</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {formatDateEs(p.recibido_en)}
+                      </span>
+                    </div>
                   </div>
+
+                  {p.notas && (
+                    <button
+                      type="button"
+                      onClick={() => onVerNota("Notas del cobro", `${contacto?.nombre ?? "—"} · ${formatDateEs(p.recibido_en)}`, p.notas)}
+                      className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant hover:text-primary transition-colors cursor-pointer max-w-full"
+                      title="Ver nota completa"
+                    >
+                      <FileText className="w-3 h-3 text-primary shrink-0" />
+                      <span className="truncate">{p.notas}</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Acciones Rápidas Minimalistas */}
@@ -2998,7 +2973,7 @@ function PagosView({
       ) : (
         /* VISTA 2: Lista Compacta Tech */
         <div className="space-y-2.5">
-          {pagosFiltrados.map((p, i) => {
+          {pagosPaginados.map((p, i) => {
             const prestamo = rel(p.prestamos);
             const contacto = rel(prestamo?.contactos);
             const isLate = p.fecha_esperada && p.recibido_en > p.fecha_esperada;
@@ -3098,6 +3073,14 @@ function PagosView({
           })}
         </div>
       )}
+
+      <PaginationBar
+        totalItems={pagosFiltrados.length}
+        page={paginaClamped}
+        pageSize={porPagina}
+        onPageChange={setPagina}
+        onPageSizeChange={setPorPagina}
+      />
 
       {pagoAAnular && (
         <ConfirmDialog

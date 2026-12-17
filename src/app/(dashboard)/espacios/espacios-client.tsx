@@ -8,19 +8,16 @@ import {
   ArrowRight,
   Building2,
   HandCoins,
-  Info,
   LogOut,
   Plus,
   ReceiptText,
   WalletCards,
   X,
   Loader2,
-  Users,
-  Sparkles,
   AlertCircle,
-  ArrowLeftRight,
   Layers,
   Wallet,
+  ShieldCheck,
 } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { crearEspacio } from "./actions";
@@ -110,19 +107,6 @@ export default function EspaciosClient({
     return () => observer.disconnect();
   }, [effectiveAccent]);
 
-  const customAccent =
-    effectiveAccent && effectiveAccent !== "verde" && effectiveAccent in ACCENT_PALETTES
-      ? ACCENT_PALETTES[effectiveAccent as AccentColorKey]
-      : null;
-
-  const themeStyle = customAccent
-    ? ({
-        "--color-primary": customAccent.primary,
-        "--color-primary-container": customAccent.container,
-        "--primary": customAccent.primary,
-        "--primary-dark": customAccent.dark,
-      } as React.CSSProperties)
-    : undefined;
   const [showModal, setShowModal] = useState(false);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
@@ -214,40 +198,57 @@ export default function EspaciosClient({
     });
   }
 
+  const gridLayoutClass =
+    espacios.length === 0
+      ? "max-w-sm grid-cols-1"
+      : espacios.length === 1
+      ? "max-w-2xl grid-cols-1 sm:grid-cols-2"
+      : "max-w-5xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between overflow-x-hidden select-none relative bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
-      {/* Destellos ambientales suaves de fondo */}
-      <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-[450px] w-96 h-96 bg-primary/10 dark:bg-primary/8 rounded-full blur-[110px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-teal-500/10 dark:bg-teal-500/6 rounded-full blur-[110px]" />
-      </div>
-      {/* ─── Cabecera de navegación superior compacta ───────────────────────── */}
-      <header className="w-full h-14 shrink-0 border-b border-surface-container-high/60 bg-surface-container-lowest/80 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-8">
-        <div className="max-w-6xl mx-auto h-full flex items-center justify-between">
-          <Link href="/espacios" className="flex items-center gap-2 group focus:outline-none rounded-lg py-1 min-w-0">
+    <div className="min-h-dvh w-full flex flex-col justify-between overflow-x-hidden select-none relative bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+      {/* Luz ambiental radial sutil + textura arquitectónica ligera (igual a Landing y Auth) */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none -z-10 bg-[radial-gradient(ellipse_75%_50%_at_50%_-8%,rgba(0,105,72,0.10),transparent_70%)] dark:bg-[radial-gradient(ellipse_75%_50%_at_50%_-8%,rgba(16,185,129,0.13),transparent_70%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none -z-10 opacity-[0.028] dark:opacity-[0.04] [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:52px_52px]"
+      />
+
+      {/* ─── Cabecera superior unificada (h-16, controles h-9) ─── */}
+      <header className="w-full h-16 shrink-0 border-b border-surface-container-high/60 bg-surface-container-lowest/85 backdrop-blur-xl sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3">
+          <Link
+            href="/espacios"
+            className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl px-1 py-1 min-w-0"
+          >
             <FinPalLogo
-              size={30}
-              className="w-7.5 h-7.5 group-hover:scale-105 transition-transform shrink-0"
+              size={32}
+              className="w-8 h-8 group-hover:scale-105 transition-transform shrink-0"
               colorAcento={effectiveAccent}
               priority
             />
-            <div className="flex items-baseline tracking-tight font-heading text-lg sm:text-xl truncate">
-              <span className="font-extrabold text-on-surface">Fin</span>
-              <span className="font-extrabold text-primary">Pal</span>
-            </div>
+            <span className="font-heading text-xl font-extrabold tracking-tight text-on-surface truncate">
+              Fin<span className="text-primary">Pal</span>
+            </span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <ThemeToggle />
-            <div className="flex items-center gap-2 pl-2 sm:pl-3 pr-2 py-1 rounded-full bg-surface-container-low border border-surface-container-high/70 hover:bg-surface-container transition-colors shrink-0">
-              <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-bold tracking-wider shrink-0 shadow-2xs">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggle className="w-9 h-9 flex items-center justify-center bg-surface-container-low/70 border border-surface-container-high/60" />
+
+            <span className="h-4 w-px bg-surface-container-high/80 shrink-0" aria-hidden="true" />
+
+            <div className="h-9 flex items-center gap-2 pl-1.5 pr-2 sm:pr-3 rounded-xl bg-surface-container-low/70 border border-surface-container-high/60 shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold tracking-wider shrink-0">
                 {avatarLetters}
               </div>
-              <span className="text-xs font-semibold text-on-surface hidden sm:inline-block max-w-[120px] lg:max-w-none truncate">
+              <span className="text-xs font-semibold text-on-surface hidden sm:inline-block max-w-[160px] lg:max-w-[220px] truncate">
                 {userEmail}
               </span>
             </div>
-            <div className="h-4 w-[1px] bg-surface-container-high hidden sm:block" />
+
             <form
               action={signOut}
               onSubmit={() => {
@@ -258,7 +259,7 @@ export default function EspaciosClient({
               <button
                 type="submit"
                 disabled={isLoggingOut}
-                className="p-1.5 sm:p-2 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-xl transition-colors flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-75 disabled:cursor-not-allowed"
+                className="w-9 h-9 rounded-xl bg-surface-container-low/70 border border-surface-container-high/60 text-on-surface-variant hover:text-error hover:bg-error-container/40 hover:border-error/30 transition-colors flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-75 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 title={isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
                 aria-label={isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
               >
@@ -273,24 +274,24 @@ export default function EspaciosClient({
         </div>
       </header>
 
-      {/* ─── Main Content ─── */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col items-center justify-center">
-        {/* Centered Hero Section */}
+      {/* ─── Contenido principal ─── */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 flex flex-col items-center justify-center">
+        {/* Encabezado editorial centrado */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="text-center max-w-xl mx-auto mb-3 sm:mb-5 px-2"
+          className="text-center max-w-xl mx-auto mb-8 sm:mb-10"
         >
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary border border-primary/20 mb-1.5">
-            <Sparkles className="w-3 h-3" />
-            <span>Espacios de Trabajo</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-on-surface font-heading tracking-tight">
-            Selecciona tu espacio de trabajo
+          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-primary uppercase tracking-wider mb-2.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+            Espacios de trabajo
+          </span>
+          <h1 className="font-heading text-2xl sm:text-3xl lg:text-[2.15rem] font-extrabold text-on-surface tracking-[-0.025em] leading-tight text-balance">
+            Selecciona tu espacio
           </h1>
-          <p className="text-xs text-on-surface-variant mt-1 leading-relaxed max-w-md mx-auto">
-            Cada espacio mantiene tus cuentas, movimientos, presupuestos y préstamos completamente aislados.
+          <p className="text-sm sm:text-base text-on-surface-variant mt-2 leading-relaxed max-w-md mx-auto">
+            Cada espacio mantiene tus cuentas, movimientos y préstamos completamente aislados.
           </p>
         </motion.div>
 
@@ -301,8 +302,8 @@ export default function EspaciosClient({
           </div>
         )}
 
-        {/* Centered Workspaces Container */}
-        <div className="w-full flex flex-wrap items-stretch justify-center gap-3.5 sm:gap-5 max-w-5xl px-2">
+        {/* Grilla responsiva de espacios */}
+        <div className={`w-full grid gap-4 sm:gap-5 ${gridLayoutClass}`}>
           {espacios.map((espacio, i) => {
             const tipoKey: TipoEspacio =
               espacio.tipo_espacio === "personal" ||
@@ -313,16 +314,16 @@ export default function EspaciosClient({
             const tipoMeta = TIPO_ESPACIO_META[tipoKey];
             const IconComponent = tipoKey === "personal" ? Wallet : tipoKey === "prestamos" ? HandCoins : ICONS[i % ICONS.length];
             const prestamosCount = espacio.prestamos?.[0]?.count ?? 0;
-            const contactosCount = espacio.contactos?.[0]?.count ?? 0;
             const cuentasCount = espacio.cuentas_dinero?.[0]?.count ?? 0;
             const movimientosCount = espacio.transacciones?.[0]?.count ?? 0;
             const isEntering = enteringEspacioId === espacio.id;
 
             return (
-              <motion.div
+              <motion.button
                 key={espacio.id}
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                type="button"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: Math.min(i * 0.04, 0.2) }}
                 onClick={() =>
                   handleSelectEspacio(
@@ -333,27 +334,27 @@ export default function EspaciosClient({
                     tipoKey,
                   )
                 }
-                className={`group bg-surface-container-lowest/90 dark:bg-surface-container-low/40 backdrop-blur-xs rounded-2xl border border-surface-container-high/70 hover:border-primary/60 shadow-2xs hover:shadow-lg dark:hover:shadow-primary/5 transition-all duration-200 p-4 sm:p-5 flex flex-col justify-between cursor-pointer text-left relative overflow-hidden w-full max-w-[320px] sm:w-[290px] lg:w-[310px] h-[175px] active:scale-[0.98] select-text ${
-                  isEntering ? "ring-2 ring-primary ring-offset-2 scale-[0.98] opacity-90 shadow-md" : ""
+                className={`group bg-surface-container-lowest rounded-2xl sm:rounded-3xl border border-surface-container-high/80 hover:border-primary/50 shadow-xs hover:shadow-lg hover:shadow-primary/[0.06] transition-all duration-200 p-5 sm:p-6 flex flex-col justify-between cursor-pointer text-left relative overflow-hidden min-h-[184px] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  isEntering ? "ring-2 ring-primary ring-offset-2 scale-[0.99] opacity-90 shadow-md" : ""
                 }`}
               >
                 {/* Superior: Ícono + Enfoque/Moneda */}
-                <div>
+                <div className="w-full">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 bg-primary/10 border border-primary/20 text-primary group-hover:bg-primary group-hover:text-white shadow-2xs group-hover:scale-105">
-                      <IconComponent className="w-4 h-4" />
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 bg-primary/10 border border-primary/15 text-primary group-hover:bg-primary group-hover:text-on-primary">
+                      <IconComponent className="w-5 h-5" />
                     </div>
-                    <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-surface-container/70 text-on-surface-variant border border-surface-container-high/60">
+                    <span className="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant border border-surface-container-high/60">
                       {tipoMeta.shortLabel} · {espacio.codigo_moneda}
                     </span>
                   </div>
 
-                  <h2 className="font-heading text-base font-bold text-on-surface group-hover:text-primary transition-colors tracking-tight line-clamp-1 mt-2.5">
+                  <h2 className="font-heading text-lg font-bold text-on-surface group-hover:text-primary transition-colors tracking-tight line-clamp-1 mt-4">
                     {espacio.nombre}
                   </h2>
 
-                  {/* Resumen compacto en una sola línea */}
-                  <p className="font-mono text-[11px] text-on-surface-variant mt-1.5 truncate">
+                  {/* Resumen compacto tabular */}
+                  <p className="font-mono text-xs text-on-surface-variant mt-1.5 truncate tabular-nums">
                     {cuentasCount} cuenta{cuentasCount !== 1 ? "s" : ""} · {movimientosCount} mov.
                     {(tipoKey !== "personal" || prestamosCount > 0) &&
                       ` · ${prestamosCount} préstamo${prestamosCount !== 1 ? "s" : ""}`}
@@ -361,25 +362,25 @@ export default function EspaciosClient({
                 </div>
 
                 {/* Pie de tarjeta y acción */}
-                <div className="pt-2.5 border-t border-surface-container-high/40 flex items-center justify-between text-[11px] mt-auto">
-                  <span className="font-mono text-outline truncate max-w-[170px]">
+                <div className="w-full pt-3.5 mt-5 border-t border-surface-container-low flex items-center justify-between text-xs">
+                  <span className="font-mono text-[11px] text-outline truncate max-w-[165px]">
                     {espacio.created_at ? `Desde ${formatDateEs(espacio.created_at)}` : "Espacio activo"}
                   </span>
                   <div className="flex items-center gap-1 font-semibold text-primary group-hover:translate-x-0.5 transition-transform shrink-0">
                     {isEntering ? (
                       <>
-                        <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
                         <span>Ingresando...</span>
                       </>
                     ) : (
                       <>
                         <span>Acceder</span>
-                        <ArrowRight className="w-3 h-3" />
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}
                   </div>
                 </div>
-              </motion.div>
+              </motion.button>
             );
           })}
 
@@ -390,34 +391,19 @@ export default function EspaciosClient({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, delay: Math.min(espacios.length * 0.04, 0.25) }}
             onClick={() => setShowModal(true)}
-            className="group bg-surface-container-lowest/40 hover:bg-primary/5 rounded-2xl border-2 border-dashed border-surface-container-high/80 hover:border-primary/60 transition-all duration-200 p-4 sm:p-5 flex flex-col items-center justify-center text-center cursor-pointer h-[175px] w-full max-w-[320px] sm:w-[290px] lg:w-[310px] shadow-2xs hover:shadow-md"
+            className="group bg-surface-container-lowest/50 hover:bg-primary/[0.04] rounded-2xl sm:rounded-3xl border-2 border-dashed border-surface-container-high/90 hover:border-primary/50 transition-all duration-200 p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer min-h-[184px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <div className="w-9 h-9 rounded-xl bg-surface-container text-on-surface-variant group-hover:bg-primary group-hover:text-white flex items-center justify-center transition-all duration-200 mb-2 shadow-2xs group-hover:scale-105">
-              <Plus className="w-4 h-4" />
+            <div className="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant group-hover:bg-primary group-hover:text-on-primary flex items-center justify-center transition-all duration-200 mb-3">
+              <Plus className="w-5 h-5" />
             </div>
-            <h3 className="font-heading text-sm font-bold text-on-surface group-hover:text-primary transition-colors">
+            <h3 className="font-heading text-base font-bold text-on-surface group-hover:text-primary transition-colors">
               Crear nuevo espacio
             </h3>
-            <p className="text-[11px] text-on-surface-variant mt-1 max-w-[210px] leading-snug line-clamp-2">
+            <p className="text-xs text-on-surface-variant mt-1 max-w-[230px] leading-relaxed">
               Separa tus finanzas personales, un negocio o una cartera de préstamos.
             </p>
           </motion.button>
         </div>
-
-        {/* Helpful Info Tip */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.25, delay: 0.15 }}
-          className="mt-3.5 flex justify-center px-4"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-container-low/50 border border-surface-container-high/50 text-[11px] text-outline shadow-2xs">
-            <Info className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span>
-              Puedes alternar libremente entre tus espacios de trabajo desde el menú superior.
-            </span>
-          </div>
-        </motion.div>
       </main>
 
       {/* ─── Modal Crear Espacio ───────────────────────────────────────── */}
@@ -437,7 +423,7 @@ export default function EspaciosClient({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className={`bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 relative text-on-surface select-text ${
+              className={`bg-surface-container-lowest rounded-2xl sm:rounded-3xl border border-surface-container-high/80 shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 relative text-on-surface select-text ${
                 modalShake ? "animate-modal-shake" : ""
               }`}
               onClick={(e) => e.stopPropagation()}
@@ -450,10 +436,10 @@ export default function EspaciosClient({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.95 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 bg-surface-container-highest/95 backdrop-blur-md text-on-surface text-[11px] font-semibold px-3 py-1 rounded-full shadow-lg border border-primary/30 flex items-center gap-1.5 pointer-events-none whitespace-nowrap text-primary"
+                  className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-surface-container-highest/95 backdrop-blur-md text-primary text-[11px] font-semibold px-3 py-1 rounded-full shadow-lg border border-primary/30 flex items-center gap-1.5 pointer-events-none whitespace-nowrap"
                 >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 text-primary" />
-                  <span>Formulario en edición · Usa la ✕ o Cancelar para salir</span>
+                  <span>Formulario en edición · Usa ✕ o Cancelar</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -461,16 +447,16 @@ export default function EspaciosClient({
             <button
               type="button"
               onClick={handleSafeCloseModal}
-              className="absolute top-4 right-4 text-on-surface-variant hover:text-on-surface p-1.5 rounded-lg transition-colors cursor-pointer"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors cursor-pointer"
               aria-label="Cerrar modal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
-            <h2 className="font-heading text-xl font-bold text-on-surface mb-1">
+            <h2 className="font-heading text-xl font-extrabold text-on-surface tracking-tight mb-1">
               Nuevo espacio
             </h2>
-            <p className="text-xs text-on-surface-variant mb-4">
+            <p className="text-xs sm:text-sm text-on-surface-variant mb-5 leading-relaxed">
               Elige el enfoque del espacio. Podrás cambiarlo más adelante en Configuración.
             </p>
 
@@ -483,7 +469,7 @@ export default function EspaciosClient({
               <input type="hidden" name="tipoEspacio" value={selectedTipoEspacio} />
 
               <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface mb-2">
                   Enfoque del espacio *
                 </label>
                 <div className="grid grid-cols-1 gap-2">
@@ -499,7 +485,7 @@ export default function EspaciosClient({
                           setSelectedTipoEspacio(tipoKey);
                           setIsFormDirty(true);
                         }}
-                        className={`flex items-start gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
                           active
                             ? "bg-primary/10 border-primary text-on-surface shadow-2xs"
                             : "bg-surface-container-low/60 border-surface-container-high/70 text-on-surface-variant hover:border-primary/40"
@@ -507,14 +493,14 @@ export default function EspaciosClient({
                       >
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                            active ? "bg-primary text-white" : "bg-surface-container text-on-surface-variant"
+                            active ? "bg-primary text-on-primary" : "bg-surface-container text-on-surface-variant"
                           }`}
                         >
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-on-surface">{meta.label}</div>
-                          <div className="text-[11px] text-on-surface-variant leading-snug">{meta.desc}</div>
+                          <div className="text-[11px] text-on-surface-variant leading-snug mt-0.5">{meta.desc}</div>
                         </div>
                       </button>
                     );
@@ -537,7 +523,7 @@ export default function EspaciosClient({
                       ? "Ej. Cartera personal, Préstamos..."
                       : "Ej. Negocio, Finanzas completas..."
                   }
-                  className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="w-full h-11 px-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/90 text-base sm:text-sm text-on-surface placeholder:text-outline/75 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
                 {fieldErrors.name && (
                   <p className="mt-1 text-xs text-error">{fieldErrors.name[0]}</p>
@@ -552,7 +538,7 @@ export default function EspaciosClient({
                   <select
                     name="currencyCode"
                     defaultValue="BOB"
-                    className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-lowest border border-surface-container-high/90 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                   >
                     <option className="bg-surface text-on-surface" value="BOB">BOB — Boliviano</option>
                     <option className="bg-surface text-on-surface" value="USD">USD — Dólar</option>
@@ -569,7 +555,7 @@ export default function EspaciosClient({
                   <select
                     name="timezone"
                     defaultValue="America/La_Paz"
-                    className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-lowest border border-surface-container-high/90 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                   >
                     <option className="bg-surface text-on-surface" value="America/La_Paz">La Paz (BOT)</option>
                     <option className="bg-surface text-on-surface" value="America/Lima">Lima (PET)</option>
@@ -585,21 +571,21 @@ export default function EspaciosClient({
                 <p className="text-xs text-error">{fieldErrors._global[0]}</p>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3">
+              <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={handleSafeCloseModal}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                  className="h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary-dark transition-colors shadow-sm flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  className="h-10 px-5 rounded-xl text-xs sm:text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
                 >
                   {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Crear Espacio</span>
+                  <span>Crear espacio</span>
                 </button>
               </div>
             </form>
@@ -624,16 +610,14 @@ export default function EspaciosClient({
         onCancel={() => setShowDiscardConfirm(false)}
       />
 
-      {/* ─── Pie de página compacto (sin desbordamiento) ─────────────────── */}
-      <footer className="w-full h-9 shrink-0 px-4 sm:px-6 border-t border-surface-container-high/40 bg-surface-container-lowest/80 flex items-center justify-between text-[11px] text-outline">
-        <div className="max-w-6xl mx-auto w-full flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-            <span>FinPal Ledger Cloud — Multi-espacio empresarial</span>
+      {/* ─── Pie de página unificado (h-12) ─── */}
+      <footer className="w-full h-12 shrink-0 px-4 sm:px-6 lg:px-10 border-t border-surface-container-high/50 bg-surface-container-lowest/80 flex items-center">
+        <div className="max-w-6xl mx-auto w-full flex items-center justify-between text-xs text-outline">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>Espacios aislados con RLS y cifrado AES-256-GCM</span>
           </div>
-          <div className="hidden sm:flex items-center gap-4">
-            <span>Privacidad & Seguridad Garantizada</span>
-          </div>
+          <span className="hidden sm:inline font-mono text-[11px]">FinPal</span>
         </div>
       </footer>
       {/* Overlay de Cierre de Sesión Seguro */}

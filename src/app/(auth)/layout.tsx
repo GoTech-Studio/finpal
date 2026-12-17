@@ -1,4 +1,5 @@
 import { ThemeReset } from "@/components/theme-reset";
+import { AuthShell } from "@/components/auth-shell";
 
 export default function AuthLayout({
   children,
@@ -8,7 +9,7 @@ export default function AuthLayout({
   return (
     <>
       <ThemeReset />
-      {children}
+      <AuthShell>{children}</AuthShell>
     </>
   );
 }

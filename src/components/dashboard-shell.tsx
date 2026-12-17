@@ -83,7 +83,7 @@ import { DashboardCommandPalette } from "@/components/dashboard-command-palette"
 
 const navItems = [
   { label: "Inicio", path: "/inicio", key: "inicio", icon: LayoutDashboard },
-  { label: "Contactos / Deudores", path: "/contactos", key: "contactos", icon: UsersRound },
+  { label: "Contactos", path: "/contactos", key: "contactos", icon: UsersRound },
   { label: "Préstamos", path: "/prestamos", key: "prestamos", icon: HandCoins },
   { label: "Cobros", path: "/pagos", key: "pagos", icon: ReceiptText },
   { label: "Cuentas", path: "/cuentas", key: "cuentas", icon: WalletCards },
@@ -99,6 +99,7 @@ export function DashboardShell({
   children,
   userEmail,
   espaciosDisponibles = [],
+  initialSidebarCollapsed = false,
 }: {
   children: ReactNode;
   userEmail: string;
@@ -109,6 +110,7 @@ export function DashboardShell({
     codigo_moneda?: string;
     tipo_espacio?: TipoEspacio;
   }[];
+  initialSidebarCollapsed?: boolean;
 }) {
   const pathname = usePathname();
   const { espacioId, espacioNombre, codigoMoneda, tipoEspacio, setEspacio, setCodigoMoneda, setTipoEspacio } = useEspacio();
@@ -139,7 +141,9 @@ export function DashboardShell({
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileQuickActionOpen, setMobileQuickActionOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
+  const [isSidebarTransitioning, setIsSidebarTransitioning] = useState(false);
+  const sidebarTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [nowTime, setNowTime] = useState(0);
   const [optimisticPath, setOptimisticPath] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -184,26 +188,44 @@ export function DashboardShell({
     return [...navItems];
   }, [tipoEspacio, prestamos.length]);
 
-  // Cargar preferencia de barra lateral minimizada desde localStorage e inicializar reloj
+  // Inicializar reloj y sincronizar cookie desde localStorage legacy (sin disparar transición)
   useEffect(() => {
     queueMicrotask(() => {
       setNowTime(Date.now());
       try {
         const saved = localStorage.getItem("finpal_sidebar_collapsed");
         if (saved !== null) {
-          setSidebarCollapsed(saved === "true");
+          const isCol = saved === "true";
+          document.cookie = `finpal_sidebar_collapsed=${isCol}; path=/; max-age=31536000; SameSite=Lax`;
+          if (isCol !== initialSidebarCollapsed) {
+            setSidebarCollapsed(isCol);
+          }
         }
       } catch {
         // Ignorar si el almacenamiento local está restringido
       }
     });
-  }, []);
+    return () => {
+      if (sidebarTransitionTimerRef.current) {
+        clearTimeout(sidebarTransitionTimerRef.current);
+      }
+    };
+  }, [initialSidebarCollapsed]);
 
   const toggleSidebarCollapse = useCallback(() => {
+    setIsSidebarTransitioning(true);
+    if (sidebarTransitionTimerRef.current) {
+      clearTimeout(sidebarTransitionTimerRef.current);
+    }
+    sidebarTransitionTimerRef.current = setTimeout(() => {
+      setIsSidebarTransitioning(false);
+    }, 320);
+
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
         localStorage.setItem("finpal_sidebar_collapsed", String(next));
+        document.cookie = `finpal_sidebar_collapsed=${next}; path=/; max-age=31536000; SameSite=Lax`;
       } catch {
         // Ignorar
       }
@@ -342,30 +364,18 @@ export function DashboardShell({
   const activePath = isRouteLoading ? optimisticPath : pathname;
   const avatarLetters = userEmail ? userEmail.slice(0, 2).toUpperCase() : "FP";
   const isMoreActive = useMemo(() => {
-    return [
-      "/contactos",
-      "/pagos",
-      "/cuentas",
-      "/reportes",
-      "/configuracion",
-      "/espacios",
-    ].includes(activePath || "");
-  }, [activePath]);
+    const morePaths =
+      tipoEspacio === "personal"
+        ? ["/contactos", "/pagos", "/prestamos", "/reportes", "/configuracion", "/espacios"]
+        : ["/contactos", "/pagos", "/cuentas", "/reportes", "/configuracion", "/espacios"];
+    return morePaths.includes(activePath || "");
+  }, [activePath, tipoEspacio]);
 
   const isCustomAccent = preferencias.colorAcento && preferencias.colorAcento !== "verde";
   const customAccent =
     isCustomAccent && preferencias.colorAcento in ACCENT_PALETTES
       ? ACCENT_PALETTES[preferencias.colorAcento as AccentColorKey]
       : null;
-
-  const themeStyle = customAccent
-    ? ({
-        "--color-primary": customAccent.primary,
-        "--color-primary-container": customAccent.container,
-        "--primary": customAccent.primary,
-        "--primary-dark": customAccent.dark,
-      } as CSSProperties)
-    : undefined;
 
   useEffect(() => {
     if (!customAccent) {
@@ -391,10 +401,7 @@ export function DashboardShell({
   // Si estamos en la selección de espacios, no mostramos el shell del dashboard
   if (pathname === "/espacios") {
     return (
-      <div
-        style={themeStyle}
-        className="h-screen max-h-screen w-full max-w-full overflow-hidden bg-surface text-on-surface antialiased flex flex-col selection:bg-primary-fixed selection:text-on-primary-fixed"
-      >
+      <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-surface text-on-surface antialiased flex flex-col selection:bg-primary-fixed selection:text-on-primary-fixed">
         {children}
         <InactivityMonitor />
       </div>
@@ -402,10 +409,7 @@ export function DashboardShell({
   }
 
   return (
-    <div
-      style={themeStyle}
-      className="min-h-screen w-full max-w-full overflow-x-hidden bg-surface text-on-surface antialiased flex selection:bg-primary-fixed selection:text-on-primary-fixed"
-    >
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-surface text-on-surface antialiased flex selection:bg-primary-fixed selection:text-on-primary-fixed">
       {/* Barra de progreso de carga superior */}
       {(isPending || optimisticPath !== null) && (
         <div className="fixed top-0 left-0 right-0 h-[2.5px] z-50 overflow-hidden bg-primary/20">
@@ -587,8 +591,20 @@ export function DashboardShell({
           </nav>
         </div>
 
-        {/* Cerrar Sesión Móvil */}
-        <div className="p-3 border-t border-surface-container-low">
+        {/* Acciones secundarias y Cerrar Sesión Móvil */}
+        <div className="p-3 border-t border-surface-container-low space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              setShowImportModal(true);
+            }}
+            className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+            <span>Importar Excel / CSV</span>
+          </button>
+
           <form
             action={signOut}
             onSubmit={() => {
@@ -599,7 +615,7 @@ export function DashboardShell({
             <button
               type="submit"
               disabled={isLoggingOut}
-              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-error-container/40 hover:text-error text-on-surface transition-colors border border-surface-container-high/40 text-xs font-medium cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
+              className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-error-container/40 hover:text-error text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
             >
               {isLoggingOut ? (
                 <>
@@ -621,13 +637,17 @@ export function DashboardShell({
       <aside
         className={`hidden md:flex fixed left-0 top-0 h-full ${
           sidebarCollapsed ? "w-[4.5rem]" : "w-60"
-        } bg-surface-container-lowest border-r border-surface-container-high/60 z-40 flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-[width] duration-300 ease-in-out`}
+        } bg-surface-container-lowest border-r border-surface-container-high/60 z-40 flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] ${
+          isSidebarTransitioning ? "transition-[width] duration-300 ease-in-out" : ""
+        }`}
         aria-label="Menú de navegación lateral"
       >
         <div className="flex flex-col">
           {/* Header del Sidebar: Logo y botón de minimizar/expandir arriba */}
           <div
-            className={`h-16 flex items-center border-b border-surface-container-low transition-all duration-300 ${
+            className={`h-16 flex items-center border-b border-surface-container-low ${
+              isSidebarTransitioning ? "transition-all duration-300" : ""
+            } ${
               sidebarCollapsed ? "px-2 justify-center" : "px-4"
             }`}
           >
@@ -640,7 +660,7 @@ export function DashboardShell({
                 aria-label="Expandir barra lateral"
               >
                 <div className="absolute inset-0 flex items-center justify-center transition-all duration-200 group-hover:opacity-0 group-hover:scale-75 pointer-events-none">
-                  <FinPalLogo size={36} className="w-9 h-9 shrink-0" colorAcento={preferencias.colorAcento} priority />
+                  <FinPalLogo size={32} className="w-8 h-8 shrink-0" colorAcento={preferencias.colorAcento} priority />
                 </div>
                 <div className="absolute inset-0 flex items-center justify-center text-primary opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 pointer-events-none">
                   <PanelLeftOpen className="w-5 h-5" />
@@ -658,7 +678,7 @@ export function DashboardShell({
                   className="flex items-center gap-2.5 hover:opacity-90 transition-opacity min-w-0"
                   title="FinPal - Ir a Inicio"
                 >
-                  <FinPalLogo size={38} className="w-10 h-10 shrink-0" colorAcento={preferencias.colorAcento} priority />
+                  <FinPalLogo size={32} className="w-8 h-8 shrink-0" colorAcento={preferencias.colorAcento} priority />
                   <div className="flex items-baseline tracking-tight font-heading text-xl">
                     <span className="font-extrabold text-on-surface">Fin</span>
                     <span className="font-extrabold text-primary">Pal</span>
@@ -681,7 +701,7 @@ export function DashboardShell({
           {/* Selector de Espacio de Trabajo */}
           <div
             ref={workspaceDropdownDesktopRef}
-            className={`py-3 relative ${sidebarCollapsed ? "px-2.5 flex justify-center" : "px-4"}`}
+            className={`py-3 relative ${sidebarCollapsed ? "px-2.5 flex justify-center" : "px-3"}`}
           >
             {sidebarCollapsed ? (
               <button
@@ -697,16 +717,16 @@ export function DashboardShell({
               </button>
             ) : (
               <button
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors border border-surface-container-high/40 text-xs font-semibold cursor-pointer"
+                className="w-full h-9 flex items-center justify-between px-3 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors border border-surface-container-high/60 text-[13px] font-semibold cursor-pointer"
                 type="button"
                 onClick={() => setShowWorkspaceDropdown((v) => !v)}
                 aria-expanded={showWorkspaceDropdown}
                 aria-haspopup="true"
                 aria-label="Seleccionar espacio de trabajo"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <FolderOpen className="w-4 h-4 text-primary shrink-0" />
-                  <span className="truncate max-w-[120px]">{espacioNombre || "Cargando..."}</span>
+                  <span className="truncate max-w-[130px]">{espacioNombre || "Cargando..."}</span>
                 </div>
                 <ChevronDown
                   className={`w-4 h-4 text-on-surface-variant shrink-0 transition-transform duration-200 ${
@@ -726,7 +746,7 @@ export function DashboardShell({
                   className={
                     sidebarCollapsed
                       ? "absolute left-[4.25rem] top-2 w-64 bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-2xl z-50 p-1.5 space-y-1 backdrop-blur-md"
-                      : "absolute left-4 right-4 top-[3.25rem] bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xl z-50 p-1.5 space-y-1 backdrop-blur-md"
+                      : "absolute left-3 right-3 top-[3.25rem] bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xl z-50 p-1.5 space-y-1 backdrop-blur-md"
                   }
                 >
                   <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center justify-between">
@@ -771,10 +791,10 @@ export function DashboardShell({
                       href="/espacios"
                       prefetch={true}
                       onClick={() => setShowWorkspaceDropdown(false)}
-                      className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-xl flex items-center gap-1.5 transition-colors"
+                      className="w-full text-left px-2.5 py-2 text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-xl flex items-center gap-2 transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Gestionar todos los espacios</span>
+                      <Plus className="w-3.5 h-3.5 text-outline shrink-0" />
+                      <span>Gestionar espacios</span>
                     </Link>
                   </div>
                 </motion.div>
@@ -803,8 +823,8 @@ export function DashboardShell({
                     }}
                     className={`relative w-10 h-10 mx-auto flex items-center justify-center rounded-xl transition-all text-xs font-semibold cursor-pointer active:scale-[0.95] group ${
                       isActive
-                        ? "bg-primary text-on-primary shadow-xs"
-                        : "text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface"
+                        ? "bg-primary/15 text-primary border border-primary/30 shadow-2xs"
+                        : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
                     }`}
                     aria-label={item.label}
                   >
@@ -832,22 +852,22 @@ export function DashboardShell({
                       setOptimisticPath(item.path);
                     });
                   }}
-                  className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-xs font-semibold cursor-pointer active:scale-[0.98] ${
+                  className={`relative flex items-center gap-3 h-9 px-3 rounded-xl transition-all text-[13px] cursor-pointer active:scale-[0.98] ${
                     isActive
-                      ? "bg-primary text-on-primary shadow-xs"
-                      : "text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface"
+                      ? "bg-primary/15 text-primary font-semibold border border-primary/25"
+                      : "text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface border border-transparent"
                   }`}
                 >
-                  <IconComp className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                  {item.key === "prestamos" && totals.lateCount > 0 && (
+                  {isActive && (
                     <span
-                      className={`ml-auto text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
-                        isActive
-                          ? "bg-surface-container-lowest text-primary"
-                          : "bg-error-container text-on-error-container"
-                      }`}
-                    >
+                      aria-hidden="true"
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r-full bg-primary"
+                    />
+                  )}
+                  <IconComp className={`w-4 h-4 shrink-0 ${isActive ? "text-primary" : ""}`} />
+                  <span className="truncate">{item.label}</span>
+                  {item.key === "prestamos" && totals.lateCount > 0 && (
+                    <span className="ml-auto text-[11px] px-1.5 py-0.5 rounded-full font-bold bg-error-container text-on-error-container tabular-nums">
                       {totals.lateCount}
                     </span>
                   )}
@@ -896,7 +916,7 @@ export function DashboardShell({
               <button
                 type="submit"
                 disabled={isLoggingOut}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container-low hover:bg-error-container/40 hover:text-error text-on-surface transition-colors border border-surface-container-high/40 text-xs font-medium cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
+                className="w-full h-9 flex items-center gap-2.5 px-3 rounded-xl bg-surface-container-low hover:bg-error-container/40 hover:text-error text-on-surface transition-colors border border-surface-container-high/60 text-[13px] font-medium cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
               >
                 {isLoggingOut ? (
                   <>
@@ -919,12 +939,16 @@ export function DashboardShell({
       <div
         className={`pl-0 ${
           sidebarCollapsed ? "md:pl-[4.5rem]" : "md:pl-60"
-        } flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden transition-[padding] duration-300 ease-in-out`}
+        } flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden ${
+          isSidebarTransitioning ? "transition-[padding] duration-300 ease-in-out" : ""
+        }`}
       >
         <header
           className={`fixed top-0 left-0 ${
             sidebarCollapsed ? "md:left-[4.5rem]" : "md:left-60"
-          } right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)] border-b border-surface-container-high/60 z-30 flex items-center justify-between px-3 sm:px-8 max-w-full transition-[left] duration-300 ease-in-out`}
+          } right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)] border-b border-surface-container-high/60 z-30 flex items-center justify-between px-3 sm:px-8 max-w-full ${
+            isSidebarTransitioning ? "transition-[left] duration-300 ease-in-out" : ""
+          }`}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Logo en versión móvil */}
@@ -938,7 +962,7 @@ export function DashboardShell({
             {/* Fecha en versión desktop / tablet */}
             <div
               suppressHydrationWarning
-              className="hidden lg:flex items-center gap-2 text-xs font-semibold text-on-surface-variant bg-surface-container-low px-3 py-1.5 rounded-lg border border-surface-container-high/40"
+              className="hidden lg:flex items-center gap-2 h-9 text-xs font-semibold text-on-surface-variant bg-surface-container-low/70 px-3 rounded-xl border border-surface-container-high/60"
             >
               <Calendar className="w-4 h-4 text-primary" />
               <span className="capitalize" suppressHydrationWarning>
@@ -952,31 +976,31 @@ export function DashboardShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Buscador rápido (Ctrl+K) */}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium border border-surface-container-high/50 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium border border-surface-container-high/60 transition-colors cursor-pointer"
               title="Buscador rápido (Ctrl + K)"
               aria-label="Abrir buscador rápido"
             >
-              <Search className="w-3.5 h-3.5 text-primary shrink-0" />
+              <Search className="w-4 h-4 text-primary shrink-0" />
               <span className="hidden lg:inline">Buscar</span>
               <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-surface-container-lowest border border-surface-container-high/60 rounded-md">
                 Ctrl K
               </kbd>
             </button>
 
-            {/* Botón Importar Excel / CSV */}
+            {/* Botón Importar Excel / CSV (oculto en móvil estrecho para evitar saturar el header) */}
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold border border-surface-container-high/50 transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer"
               title="Importar contactos, préstamos o movimientos desde Excel o CSV"
             >
               <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-              <span className="hidden sm:inline">Importar</span>
+              <span>Importar</span>
             </button>
 
             {/* Campana de Centro de Vencimientos y Alertas */}
@@ -984,7 +1008,7 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => setShowAlertsDropdown((v) => !v)}
-                className="relative p-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface border border-surface-container-high/50 transition-colors cursor-pointer"
+                className="relative w-9 h-9 flex items-center justify-center rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface border border-surface-container-high/60 transition-colors cursor-pointer"
                 title="Avisos de cobros y vencimientos"
                 aria-label="Centro de alertas"
               >
@@ -1152,24 +1176,26 @@ export function DashboardShell({
               </AnimatePresence>
             </div>
 
-            <ThemeToggle />
+            <ThemeToggle className="w-9 h-9 flex items-center justify-center bg-surface-container-low/70 border border-surface-container-high/60" />
 
-            <div className="flex items-center gap-1.5 sm:gap-2.5 pl-1.5 sm:pl-2 border-l border-surface-container-low shrink-0">
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(true)}
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-on-surface text-surface-container-lowest flex items-center justify-center font-bold text-[11px] sm:text-xs ring-2 ring-primary/20 shrink-0 cursor-pointer md:cursor-default"
-                aria-label="Abrir menú de usuario"
-              >
+            <span className="h-4 w-px bg-surface-container-high/80 shrink-0" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="h-9 flex items-center gap-2 pl-1.5 pr-1.5 md:pr-3 rounded-xl bg-surface-container-low/70 border border-surface-container-high/60 hover:bg-surface-container md:hover:bg-surface-container-low/70 transition-colors shrink-0 cursor-pointer md:cursor-default"
+              aria-label="Abrir menú de usuario"
+            >
+              <div className="w-6 h-6 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-[10px] tracking-wider shrink-0">
                 {avatarLetters}
-              </button>
+              </div>
               <div className="hidden md:flex flex-col text-left max-w-[140px] lg:max-w-[180px]">
-                <span className="text-xs font-bold text-on-surface leading-tight truncate">{userEmail}</span>
-                <span className="text-[11px] text-on-surface-variant leading-tight truncate">
+                <span className="text-[11px] font-bold text-on-surface leading-tight truncate">{userEmail}</span>
+                <span className="text-[10px] text-on-surface-variant leading-tight truncate">
                   {espacioNombre} ({codigoMoneda})
                 </span>
               </div>
-            </div>
+            </button>
           </div>
         </header>
 
@@ -1300,7 +1326,7 @@ export function DashboardShell({
       {/* Dock / Barra de Navegación Móvil Inferior Centrada Simétrica */}
       <nav
         aria-label="Navegación principal móvil"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-surface-container-high/60 px-3 py-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-xl border-t border-surface-container-high/60 px-3 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.06)]"
       >
         <div className="max-w-md mx-auto grid grid-cols-5 items-center justify-items-center w-full">
           {/* Inicio */}
@@ -1326,28 +1352,52 @@ export function DashboardShell({
             <span className="text-[10px] truncate max-w-full">Inicio</span>
           </Link>
 
-          {/* Préstamos */}
-          <Link
-            href="/prestamos"
-            prefetch={true}
-            onClick={() => {
-              setOptimisticPath("/prestamos");
-              setMobileQuickActionOpen(false);
-            }}
-            className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-              activePath === "/prestamos"
-                ? "text-primary font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <div className="relative">
-              <HandCoins className="w-5 h-5" />
-              {activePath === "/prestamos" && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-              )}
-            </div>
-            <span className="text-[10px] truncate max-w-full">Préstamos</span>
-          </Link>
+          {/* 2.º slot contextual: Cuentas (Personal) o Préstamos (Mixto / Préstamos) */}
+          {tipoEspacio === "personal" ? (
+            <Link
+              href="/cuentas"
+              prefetch={true}
+              onClick={() => {
+                setOptimisticPath("/cuentas");
+                setMobileQuickActionOpen(false);
+              }}
+              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
+                activePath === "/cuentas"
+                  ? "text-primary font-bold"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              <div className="relative">
+                <WalletCards className="w-5 h-5" />
+                {activePath === "/cuentas" && (
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
+                )}
+              </div>
+              <span className="text-[10px] truncate max-w-full">Cuentas</span>
+            </Link>
+          ) : (
+            <Link
+              href="/prestamos"
+              prefetch={true}
+              onClick={() => {
+                setOptimisticPath("/prestamos");
+                setMobileQuickActionOpen(false);
+              }}
+              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
+                activePath === "/prestamos"
+                  ? "text-primary font-bold"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              <div className="relative">
+                <HandCoins className="w-5 h-5" />
+                {activePath === "/prestamos" && (
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
+                )}
+              </div>
+              <span className="text-[10px] truncate max-w-full">Préstamos</span>
+            </Link>
+          )}
 
           {/* Botón Central de Acción Rápida (+) */}
           <div className="w-full flex items-center justify-center">
