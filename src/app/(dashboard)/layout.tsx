@@ -1,11 +1,13 @@
 import { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardProvider } from "@/lib/dashboard-context";
 import { DashboardShell } from "@/components/dashboard-shell";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const supabase = await createClient();
+  const [supabase, cookieStore] = await Promise.all([createClient(), cookies()]);
+  const initialSidebarCollapsed = cookieStore.get("finpal_sidebar_collapsed")?.value === "true";
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -65,7 +67,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   return (
     <DashboardProvider userEmail={user.email ?? ""} initialColorAcento={userColorAcento}>
-      <DashboardShell userEmail={user.email ?? ""} espaciosDisponibles={espaciosDisponibles}>
+      <DashboardShell
+        userEmail={user.email ?? ""}
+        espaciosDisponibles={espaciosDisponibles}
+        initialSidebarCollapsed={initialSidebarCollapsed}
+      >
         {children}
       </DashboardShell>
     </DashboardProvider>

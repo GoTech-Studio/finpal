@@ -43,7 +43,7 @@ export type PageName =
 
 const navItems = [
   { label: "Inicio", path: "/inicio", key: "inicio", icon: LayoutDashboard },
-  { label: "Contactos / Deudores", path: "/contactos", key: "contactos", icon: UsersRound },
+  { label: "Contactos", path: "/contactos", key: "contactos", icon: UsersRound },
   { label: "Préstamos", path: "/prestamos", key: "prestamos", icon: HandCoins, badge: "3" },
   { label: "Cobros", path: "/pagos", key: "pagos", icon: ReceiptText },
   { label: "Cuentas", path: "/cuentas", key: "cuentas", icon: WalletCards },

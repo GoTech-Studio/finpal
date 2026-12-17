@@ -529,107 +529,91 @@ export function BudgetRuleWidget({
       transition={{ duration: 0.2 }}
       className={`bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4 ${className}`}
     >
-      {/* Cabecera limpia con botón para personalizar la base */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-surface-container-high/60">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-            <PieChart className="w-4 h-4" />
+      {/* Cabecera minimalista */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-low">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
+              Regla {currentConfig.needs}/{currentConfig.wants}/{currentConfig.savings}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setPeriodo(periodo === "mes_actual" ? "ultimos_30d" : "mes_actual")}
+              className="text-[11px] font-medium text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+            >
+              · {periodo === "mes_actual" ? "Este mes" : "30 días"}
+            </button>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-heading text-base font-bold text-on-surface">
-                Regla de Finanzas
-              </h2>
-              <span className="tech-pill font-mono font-bold text-primary text-[11px]">
-                {currentConfig.needs}/{currentConfig.wants}/{currentConfig.savings}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-on-surface-variant flex-wrap pt-0.5">
+          <div className="flex items-center gap-2 text-xs text-on-surface-variant flex-wrap mt-0.5 tabular-nums">
+            <span>
+              Base <strong className="font-mono text-on-surface">{money(analytics.baseCalculo)}</strong>
+            </span>
+            <span className="text-outline-variant" aria-hidden="true">·</span>
+            <span>
+              Gastos <strong className="font-mono text-on-surface">{money(analytics.totalGastado)}</strong>
+            </span>
+            <span className="text-outline-variant" aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setShowBaseConfig(!showBaseConfig)}
+              className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
+                showBaseConfig || isBasePersonalizada
+                  ? "text-primary"
+                  : "text-on-surface-variant hover:text-primary"
+              }`}
+              title="Configurar qué ingresos, intereses o mesada componen tu base de presupuesto"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
               <span>
-                Base analizada:{" "}
-                <strong className="font-mono text-on-surface">{money(analytics.baseCalculo)}</strong>
+                {baseConfig.mode === "fixed"
+                  ? `Fija ${money(baseConfig.fixedAmount)}`
+                  : baseConfig.manualExtra > 0
+                  ? `+${money(baseConfig.manualExtra)}`
+                  : isBasePersonalizada
+                  ? "Base personalizada"
+                  : "Ajustar base"}
               </span>
-
-              {/* Botón dinámico para personalizar o ver la base */}
-              <button
-                type="button"
-                onClick={() => setShowBaseConfig(!showBaseConfig)}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer border ${
-                  showBaseConfig
-                    ? "bg-primary text-on-primary border-primary shadow-2xs"
-                    : isBasePersonalizada
-                    ? "bg-primary/10 text-primary border-primary/25 hover:bg-primary/20"
-                    : "bg-surface-container text-on-surface-variant border-surface-container-high/60 hover:text-on-surface"
-                }`}
-                title="Configurar qué ingresos, intereses o mesada componen tu base de presupuesto"
-              >
-                <SlidersHorizontal className="w-3 h-3" />
-                <span>
-                  {baseConfig.mode === "fixed"
-                    ? `Fija: ${money(baseConfig.fixedAmount)}`
-                    : baseConfig.manualExtra > 0
-                    ? `+${money(baseConfig.manualExtra)} mesada / base`
-                    : isBasePersonalizada
-                    ? "Base personalizada"
-                    : "Personalizar base"}
-                </span>
-              </button>
-
-              <span className="text-on-surface-variant/40">·</span>
-              <span>
-                Gastos: <strong className="font-mono text-on-surface">{money(analytics.totalGastado)}</strong>
-              </span>
-            </div>
+            </button>
           </div>
         </div>
 
-        {/* Selector de Regla y Periodo */}
-        <div className="flex items-center gap-1.5 self-start sm:self-auto">
-          <div className="inline-flex p-0.5 rounded-xl bg-surface-container-low border border-surface-container-high/60 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => handleSelectModel("50_30_20")}
-              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                modelKey === "50_30_20"
-                  ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              50/30/20
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectModel("60_20_20")}
-              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                modelKey === "60_20_20"
-                  ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              60/20/20
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                handleSelectModel("custom");
-                setShowConfig(!showConfig);
-              }}
-              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                modelKey === "custom"
-                  ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              Custom
-            </button>
-          </div>
-
+        {/* Selector de Regla */}
+        <div className="inline-flex p-0.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 text-xs font-semibold self-start sm:self-auto shrink-0">
           <button
             type="button"
-            onClick={() => setPeriodo(periodo === "mes_actual" ? "ultimos_30d" : "mes_actual")}
-            className="tech-pill text-[11px] cursor-pointer"
+            onClick={() => handleSelectModel("50_30_20")}
+            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+              modelKey === "50_30_20"
+                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
           >
-            {periodo === "mes_actual" ? "Este mes" : "30 días"}
+            50/30/20
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectModel("60_20_20")}
+            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+              modelKey === "60_20_20"
+                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            60/20/20
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              handleSelectModel("custom");
+              setShowConfig(!showConfig);
+            }}
+            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+              modelKey === "custom"
+                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            Custom
           </button>
         </div>
       </div>
@@ -1189,30 +1173,9 @@ export function BudgetRuleWidget({
         )}
       </AnimatePresence>
 
-      {/* Barra Única y Limpia de Distribución (Siempre 100%) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-[11px] text-on-surface-variant">
-            Distribución de tu dinero:
-          </span>
-          <div className="flex items-center gap-3 text-[11px] font-mono font-semibold">
-            <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              {analytics.pctNeeds}% Fijos
-            </span>
-            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              {analytics.pctWants}% Ocio
-            </span>
-            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {analytics.pctSavings}% Ahorro
-            </span>
-          </div>
-        </div>
-
-        {/* Barra de progreso única */}
-        <div className="h-2 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex gap-0.5">
+      {/* Barra Única y Limpia de Distribución */}
+      <div className="space-y-2">
+        <div className="h-1.5 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex gap-0.5">
           {analytics.hasData ? (
             <>
               {analytics.pctNeeds > 0 && (
@@ -1246,154 +1209,97 @@ export function BudgetRuleWidget({
         </div>
       </div>
 
-      {/* Grid de las 3 Cubetas: Sencillas, Claras y Sin Sobrecarga */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Cubeta 1: Necesidades */}
-        <div className="p-3.5 rounded-xl bg-surface-container-low/40 border border-surface-container-high/60 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <Home className="w-3.5 h-3.5" />
-              </div>
-              <h3 className="font-bold text-xs text-on-surface">Necesidades</h3>
-            </div>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                analytics.disponibleNeeds >= 0
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              }`}
-            >
-              {analytics.disponibleNeeds >= 0 ? "En meta" : "Excedido"}
+      {/* 3 Columnas limpias sin cajas anidadas */}
+      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-surface-container-low">
+        {/* Necesidades */}
+        <div className="py-3 md:py-1 md:pr-4 first:pt-0 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+              Necesidades ({currentConfig.needs}%)
+            </span>
+            <span className="font-mono text-[11px] text-outline tabular-nums">
+              {analytics.pctNeeds}%
             </span>
           </div>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono text-lg font-extrabold text-on-surface">
-                {money(analytics.gastoNeeds)}
-              </span>
-              <span className="text-[11px] font-mono text-on-surface-variant font-medium">
-                Meta: {money(analytics.cupoNeeds)} ({currentConfig.needs}%)
-              </span>
-            </div>
-
-            <p className="text-[11px] text-on-surface-variant pt-1 border-t border-surface-container-high/40 mt-1">
-              {analytics.disponibleNeeds >= 0 ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
-                  Te quedan {money(analytics.disponibleNeeds)}
-                </span>
-              ) : (
-                <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
-                  Excedido por +{money(Math.abs(analytics.disponibleNeeds))}
-                </span>
-              )}
-            </p>
+          <div className="font-heading text-lg font-extrabold text-on-surface tabular-nums">
+            {money(analytics.gastoNeeds)}
           </div>
+          <p className="text-[11px] text-on-surface-variant tabular-nums">
+            Meta {money(analytics.cupoNeeds)} ·{" "}
+            {analytics.disponibleNeeds >= 0 ? (
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                Quedan {money(analytics.disponibleNeeds)}
+              </span>
+            ) : (
+              <span className="text-rose-600 dark:text-rose-400 font-medium">
+                +{money(Math.abs(analytics.disponibleNeeds))} excedido
+              </span>
+            )}
+          </p>
         </div>
 
-        {/* Cubeta 2: Deseos & Ocio */}
-        <div className="p-3.5 rounded-xl bg-surface-container-low/40 border border-surface-container-high/60 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <PartyPopper className="w-3.5 h-3.5" />
-              </div>
-              <h3 className="font-bold text-xs text-on-surface">Deseos & Ocio</h3>
-            </div>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                analytics.disponibleWants >= 0
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              }`}
-            >
-              {analytics.disponibleWants >= 0 ? "Bajo control" : "Excedido"}
+        {/* Deseos & Ocio */}
+        <div className="py-3 md:py-1 md:px-4 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              Ocio ({currentConfig.wants}%)
+            </span>
+            <span className="font-mono text-[11px] text-outline tabular-nums">
+              {analytics.pctWants}%
             </span>
           </div>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono text-lg font-extrabold text-on-surface">
-                {money(analytics.gastoWants)}
-              </span>
-              <span className="text-[11px] font-mono text-on-surface-variant font-medium">
-                Meta: {money(analytics.cupoWants)} ({currentConfig.wants}%)
-              </span>
-            </div>
-
-            <p className="text-[11px] text-on-surface-variant pt-1 border-t border-surface-container-high/40 mt-1">
-              {analytics.disponibleWants >= 0 ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
-                  Te quedan {money(analytics.disponibleWants)}
-                </span>
-              ) : (
-                <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
-                  Excedido por +{money(Math.abs(analytics.disponibleWants))}
-                </span>
-              )}
-            </p>
+          <div className="font-heading text-lg font-extrabold text-on-surface tabular-nums">
+            {money(analytics.gastoWants)}
           </div>
+          <p className="text-[11px] text-on-surface-variant tabular-nums">
+            Meta {money(analytics.cupoWants)} ·{" "}
+            {analytics.disponibleWants >= 0 ? (
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                Quedan {money(analytics.disponibleWants)}
+              </span>
+            ) : (
+              <span className="text-rose-600 dark:text-rose-400 font-medium">
+                +{money(Math.abs(analytics.disponibleWants))} excedido
+              </span>
+            )}
+          </p>
         </div>
 
-        {/* Cubeta 3: Ahorro */}
-        <div className="p-3.5 rounded-xl bg-surface-container-low/40 border border-surface-container-high/60 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <PiggyBank className="w-3.5 h-3.5" />
-              </div>
-              <h3 className="font-bold text-xs text-on-surface">Ahorro</h3>
-            </div>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                analytics.ahorroDisponible >= analytics.metaSavings && analytics.ahorroDisponible > 0
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-              }`}
-            >
-              {analytics.ahorroDisponible >= analytics.metaSavings && analytics.ahorroDisponible > 0
-                ? "Cumplido"
-                : "Bajo meta"}
+        {/* Ahorro */}
+        <div className="py-3 md:py-1 md:pl-4 last:pb-0 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              Ahorro ({currentConfig.savings}%)
+            </span>
+            <span className="font-mono text-[11px] text-outline tabular-nums">
+              {analytics.pctSavings}%
             </span>
           </div>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-                {money(analytics.ahorroDisponible)}
-              </span>
-              <span className="text-[11px] font-mono text-on-surface-variant font-medium">
-                Meta: {money(analytics.metaSavings)} ({currentConfig.savings}%)
-              </span>
-            </div>
-
-            <p className="text-[11px] text-on-surface-variant pt-1 border-t border-surface-container-high/40 mt-1 font-mono">
-              {analytics.ahorroDisponible >= analytics.metaSavings && analytics.ahorroDisponible > 0 ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                  Meta alcanzada (+{money(analytics.ahorroDisponible - analytics.metaSavings)})
-                </span>
-              ) : analytics.ahorroDisponible > 0 ? (
-                <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                  Faltan {money(analytics.metaSavings - analytics.ahorroDisponible)}
-                </span>
-              ) : (
-                <span className="text-rose-500 font-semibold">
-                  Sin remanente (gastos &gt; base)
-                </span>
-              )}
-            </p>
+          <div className="font-heading text-lg font-extrabold text-primary tabular-nums">
+            {money(analytics.ahorroDisponible)}
           </div>
+          <p className="text-[11px] text-on-surface-variant tabular-nums">
+            Meta {money(analytics.metaSavings)} ·{" "}
+            {analytics.ahorroDisponible >= analytics.metaSavings && analytics.ahorroDisponible > 0 ? (
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Cumplido</span>
+            ) : analytics.ahorroDisponible > 0 ? (
+              <span className="text-amber-600 dark:text-amber-400 font-medium">
+                Faltan {money(analytics.metaSavings - analytics.ahorroDisponible)}
+              </span>
+            ) : (
+              <span className="text-rose-500 font-medium">Sin remanente</span>
+            )}
+          </p>
         </div>
       </div>
 
-      {/* Consejo conciso de 1 línea */}
-      <div className="p-2.5 rounded-xl bg-surface-container-low/40 border border-surface-container-high/40 flex items-center gap-2 text-xs">
-        <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
-        <p className="text-on-surface-variant leading-tight">
-          {consejoSimple}
-        </p>
-      </div>
+      {/* Nota discreta sin caja */}
+      <p className="text-xs text-outline pt-2 border-t border-surface-container-low leading-relaxed">
+        {consejoSimple}
+      </p>
     </motion.div>
   );
 }

@@ -31,7 +31,7 @@ interface DashboardCommandPaletteProps {
 
 const navRoutes = [
   { label: "Inicio", path: "/inicio", icon: LayoutDashboard, keywords: "resumen dashboard" },
-  { label: "Contactos / Deudores", path: "/contactos", icon: UsersRound, keywords: "personas clientes" },
+  { label: "Contactos", path: "/contactos", icon: UsersRound, keywords: "personas clientes deudores" },
   { label: "Préstamos", path: "/prestamos", icon: HandCoins, keywords: "cartera creditos" },
   { label: "Cobros", path: "/pagos", icon: ReceiptText, keywords: "recibos pagos" },
   { label: "Cuentas", path: "/cuentas", icon: WalletCards, keywords: "billeteras bancos efectivo" },

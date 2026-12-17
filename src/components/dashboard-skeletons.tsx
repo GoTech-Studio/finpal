@@ -43,104 +43,80 @@ export function SkeletonInicio() {
   return (
     <div className="w-full max-w-7xl mx-auto space-y-6 skeleton-shimmer" aria-busy="true" aria-label="Cargando panel de control">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-surface-container-high/60">
+      <div className="flex items-start sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60">
         <div className="space-y-2">
-          <div className="h-5 w-48 bg-primary/10 rounded-full" />
-          <div className="h-8 w-60 bg-surface-container-high rounded-xl" />
-          <div className="h-3.5 w-80 max-w-full bg-surface-container rounded-md" />
+          <div className="h-7 w-48 bg-surface-container-high rounded-xl" />
+          <div className="h-3.5 w-64 max-w-full bg-surface-container rounded-md" />
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="h-10 w-28 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
-          <div className="h-10 w-36 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
-          <div className="h-10 w-32 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
-          <div className="h-10 w-36 bg-primary/20 rounded-xl" />
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:block h-9 w-24 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+          <div className="hidden md:block h-9 w-24 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+          <div className="hidden md:block h-9 w-28 bg-primary/20 rounded-xl" />
+          <div className="h-9 w-9 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
         </div>
       </div>
 
       {/* 4 Scorecards KPI */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        {[
-          { color: "bg-emerald-500/15" },
-          { color: "bg-amber-500/15" },
-          { color: "bg-teal-500/15" },
-          { color: "bg-blue-500/15" },
-        ].map((item, idx) => (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {[0, 1, 2, 3].map((idx) => (
           <div
             key={idx}
-            className="h-28 bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 p-4 sm:p-5 flex flex-col justify-between shadow-2xs"
+            className="h-[104px] bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 p-4 sm:p-5 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between">
-              <div className="h-3 w-24 bg-surface-container rounded" />
-              <div className={`w-8 h-8 rounded-xl ${item.color}`} />
+              <div className="h-3.5 w-24 bg-surface-container rounded" />
+              <div className="w-4 h-4 rounded bg-primary/15" />
             </div>
-            <div className="h-7 w-32 bg-surface-container-high rounded-lg mt-1" />
-            <div className="h-2.5 w-24 bg-surface-container/70 rounded" />
+            <div className="space-y-1.5">
+              <div className="h-6 w-28 bg-surface-container-high rounded-lg" />
+              <div className="h-3 w-20 bg-surface-container/70 rounded" />
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Widget Deudores y préstamos prioritarios (Tarjetas modernas) */}
-      <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 p-5 space-y-4 shadow-2xs">
-        <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-primary/10" />
-            <div className="space-y-1">
-              <div className="h-4 w-48 bg-surface-container-high rounded" />
-              <div className="h-3 w-64 bg-surface-container rounded hidden sm:block" />
-            </div>
-          </div>
-          <div className="h-7 w-24 bg-surface-container-low rounded-full" />
+      {/* Lista minimalista de préstamos activos */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <div className="h-5 w-40 bg-surface-container-high rounded-lg" />
+          <div className="h-3.5 w-16 bg-primary/20 rounded" />
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 divide-y divide-surface-container-low overflow-hidden">
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="bg-surface-container-low/40 border border-surface-container-high/60 rounded-2xl p-4 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-surface-container shrink-0" />
-                  <div className="space-y-1">
-                    <div className="h-3.5 w-28 bg-surface-container-high rounded" />
-                    <div className="h-2.5 w-20 bg-surface-container rounded" />
-                  </div>
+            <div key={i} className="px-4 py-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-surface-container shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-32 bg-surface-container-high rounded" />
+                  <div className="h-3 w-44 bg-surface-container rounded" />
                 </div>
-                <div className="h-5 w-16 bg-surface-container rounded-full" />
               </div>
-              <div className="space-y-1">
-                <div className="h-2 w-full bg-surface-container rounded-full" />
-              </div>
-              <div className="h-16 bg-surface-container-lowest rounded-xl p-2.5" />
-              <div className="flex gap-2 pt-1 border-t border-surface-container-high/40">
-                <div className="h-7 flex-1 bg-surface-container rounded-xl" />
-                <div className="h-7 flex-1 bg-primary/20 rounded-xl" />
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="h-4 w-20 bg-surface-container-high rounded" />
+                <div className="h-8 w-16 bg-primary/15 rounded-lg" />
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Widget Movimientos recientes */}
-      <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 p-5 space-y-4 shadow-2xs">
-        <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-primary/10" />
-            <div className="h-4 w-40 bg-surface-container-high rounded" />
-          </div>
-          <div className="h-4 w-16 bg-surface-container rounded" />
+      {/* Lista minimalista de movimientos recientes */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <div className="h-5 w-44 bg-surface-container-high rounded-lg" />
+          <div className="h-3.5 w-16 bg-primary/20 rounded" />
         </div>
-        <div className="space-y-2">
+        <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 divide-y divide-surface-container-low overflow-hidden">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-surface-container-low/40 border border-surface-container-high/40">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-surface-container shrink-0" />
-                <div className="space-y-1">
-                  <div className="h-3.5 w-40 bg-surface-container-high rounded" />
-                  <div className="h-2.5 w-24 bg-surface-container rounded" />
+            <div key={i} className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-surface-container shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-3.5 w-36 bg-surface-container-high rounded" />
+                  <div className="h-3 w-28 bg-surface-container rounded" />
                 </div>
               </div>
-              <div className="h-4 w-16 bg-surface-container-high rounded" />
+              <div className="h-4 w-16 bg-surface-container-high rounded shrink-0" />
             </div>
           ))}
         </div>
@@ -316,70 +292,106 @@ export function SkeletonPrestamos() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60">
         <div className="space-y-1.5">
-          <div className="h-8 w-44 bg-surface-container-high rounded-xl" />
-          <div className="h-3.5 w-72 bg-surface-container rounded-md" />
-        </div>
-        <div className="h-10 w-36 bg-primary/20 rounded-xl" />
-      </div>
-
-      {/* Barra de Filtros, Búsqueda y Switcher */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl w-full sm:w-64">
-          <div className="h-8 flex-1 bg-primary/20 rounded-lg" />
-          <div className="h-8 flex-1 bg-transparent rounded-lg" />
+          <div className="h-7 w-52 bg-surface-container-high rounded-xl" />
+          <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-9 w-full sm:w-60 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
-          <div className="h-9 w-18 bg-surface-container-low rounded-xl" />
+          <div className="h-10 w-28 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-10 w-36 bg-primary/20 rounded-xl" />
         </div>
       </div>
 
-      {/* Grid de Tarjetas de Préstamo Modernas */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
+      {/* 4 KPIs ligeros */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {[0, 1, 2, 3].map((idx) => (
           <div
-            key={i}
-            className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3.5"
+            key={idx}
+            className="h-[104px] bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-surface-container shrink-0" />
-                <div className="space-y-1">
-                  <div className="h-4 w-32 bg-surface-container-high rounded" />
-                  <div className="h-2.5 w-20 bg-surface-container rounded" />
-                </div>
-              </div>
-              <div className="h-5 w-16 bg-surface-container rounded-full" />
+            <div className="flex items-center justify-between">
+              <div className="h-3.5 w-24 bg-surface-container rounded" />
+              <div className="w-4 h-4 rounded bg-primary/15" />
             </div>
-
-            {/* Saldo y micro-barra */}
-            <div className="space-y-1.5 py-1">
-              <div className="flex justify-between items-baseline">
-                <div className="h-2.5 w-20 bg-surface-container rounded" />
-                <div className="h-5 w-28 bg-surface-container-high rounded" />
-              </div>
-              <div className="h-1.5 w-full bg-surface-container rounded-full" />
-              <div className="flex items-center gap-1.5 pt-1">
-                <div className="h-5 w-20 bg-surface-container-low rounded-md" />
-                <div className="h-5 w-24 bg-surface-container-low rounded-md" />
-                <div className="h-5 w-16 bg-surface-container-low rounded-md" />
-              </div>
-            </div>
-
-            {/* Acciones */}
-            <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-high/40">
-              <div className="h-5 w-20 bg-surface-container rounded" />
-              <div className="h-7 w-20 bg-primary/20 rounded-lg ml-auto" />
+            <div className="space-y-1.5">
+              <div className="h-6 w-28 bg-surface-container-high rounded-lg" />
+              <div className="h-3 w-20 bg-surface-container/70 rounded" />
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Barra unificada de filtros + buscador + switcher */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-9 w-52 bg-surface-container-low border border-surface-container-high/50 rounded-xl" />
+          <div className="h-9 w-32 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+          <div className="h-9 w-32 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-9 flex-1 lg:w-60 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+          <div className="h-9 w-[68px] bg-surface-container-low border border-surface-container-high/50 rounded-xl shrink-0" />
+        </div>
+      </div>
+
+      {/* Grid de Tarjetas de Préstamo (con mini-grilla 2×2) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div
+            key={i}
+            className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-surface-container shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-28 bg-surface-container-high rounded" />
+                  <div className="h-3 w-24 bg-surface-container rounded" />
+                </div>
+              </div>
+              <div className="h-5 w-16 bg-surface-container rounded-md shrink-0" />
+            </div>
+
+            <div className="space-y-3 py-1">
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-baseline">
+                  <div className="h-3 w-24 bg-surface-container rounded" />
+                  <div className="h-6 w-24 bg-surface-container-high rounded-lg" />
+                </div>
+                <div className="h-1.5 w-full bg-surface-container rounded-full" />
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 pt-1">
+                {[0, 1, 2, 3].map((cell) => (
+                  <div key={cell} className="space-y-1">
+                    <div className="h-2.5 w-14 bg-surface-container/80 rounded" />
+                    <div className="h-3.5 w-20 bg-surface-container-high/80 rounded" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-low">
+              <div className="h-4 w-20 bg-surface-container rounded" />
+              <div className="h-7 w-20 bg-primary/20 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Paginación */}
+      <div className="flex items-center justify-between pt-4 border-t border-surface-container-high/50">
+        <div className="h-4 w-44 bg-surface-container rounded" />
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+          <div className="h-4 w-10 bg-surface-container rounded" />
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+        </div>
       </div>
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. SKELETON CONTACTOS & DEUDORES
+// 4. SKELETON CONTACTOS
 // ─────────────────────────────────────────────────────────────────────────────
 export function SkeletonContactos() {
   return (
@@ -387,16 +399,22 @@ export function SkeletonContactos() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60">
         <div className="space-y-1.5">
-          <div className="h-8 w-56 bg-surface-container-high rounded-xl" />
-          <div className="h-3.5 w-80 bg-surface-container rounded-md" />
+          <div className="h-7 w-36 bg-surface-container-high rounded-xl" />
+          <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
-        <div className="h-10 w-36 bg-primary/20 rounded-xl" />
+        <div className="flex items-center gap-2">
+          <div className="h-10 w-28 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-10 w-36 bg-primary/20 rounded-xl" />
+        </div>
       </div>
 
-      {/* Buscador + Switcher */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="h-9 w-full sm:w-72 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
-        <div className="h-9 w-18 bg-surface-container-low rounded-xl ml-auto" />
+      {/* Filtros + Buscador + Switcher */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="h-9 w-full md:w-80 bg-surface-container-low rounded-xl" />
+        <div className="flex items-center gap-2">
+          <div className="h-9 flex-1 md:w-64 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-9 w-[68px] bg-surface-container-low rounded-xl shrink-0" />
+        </div>
       </div>
 
       {/* Grid de Tarjetas de Contacto */}
@@ -404,35 +422,29 @@ export function SkeletonContactos() {
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div
             key={i}
-            className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3.5"
+            className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 space-y-3.5"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-full bg-surface-container shrink-0" />
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="h-4 w-32 bg-surface-container-high rounded" />
                   <div className="h-3 w-24 bg-surface-container rounded" />
                 </div>
               </div>
-              <div className="h-5 w-16 bg-surface-container rounded-full" />
+              <div className="h-5 w-16 bg-surface-container rounded-md shrink-0" />
             </div>
 
-            {/* Resumen Deuda Activa */}
-            <div className="space-y-1.5 py-1">
+            <div className="space-y-2 py-1">
               <div className="flex justify-between items-baseline">
-                <div className="h-2.5 w-20 bg-surface-container rounded" />
-                <div className="h-5 w-28 bg-surface-container-high rounded" />
+                <div className="h-3 w-20 bg-surface-container rounded" />
+                <div className="h-5 w-24 bg-surface-container-high rounded" />
               </div>
-              <div className="flex items-center gap-1.5 pt-1">
-                <div className="h-5 w-20 bg-surface-container-low rounded-md" />
-                <div className="h-5 w-18 bg-surface-container-low rounded-md" />
-                <div className="h-5 w-24 bg-surface-container-low rounded-md" />
-              </div>
+              <div className="h-3 w-44 bg-surface-container/80 rounded" />
             </div>
 
-            {/* Acciones */}
-            <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-high/40">
-              <div className="h-5 w-20 bg-surface-container rounded" />
+            <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-low">
+              <div className="h-4 w-20 bg-surface-container rounded" />
               <div className="flex items-center gap-1.5">
                 <div className="h-7 w-7 bg-surface-container rounded-lg" />
                 <div className="h-7 w-20 bg-primary/20 rounded-lg" />
@@ -440,6 +452,16 @@ export function SkeletonContactos() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Paginación */}
+      <div className="flex items-center justify-between pt-4 border-t border-surface-container-high/50">
+        <div className="h-4 w-44 bg-surface-container rounded" />
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+          <div className="h-4 w-10 bg-surface-container rounded" />
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+        </div>
       </div>
     </div>
   );
@@ -454,46 +476,70 @@ export function SkeletonPagos() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60">
         <div className="space-y-1.5">
-          <div className="h-8 w-52 bg-surface-container-high rounded-xl" />
-          <div className="h-3.5 w-80 bg-surface-container rounded-md" />
+          <div className="h-7 w-48 bg-surface-container-high rounded-xl" />
+          <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="h-10 w-36 bg-primary/20 rounded-xl" />
       </div>
 
-      {/* Buscador + Switcher */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="h-9 w-full sm:w-72 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
-        <div className="h-9 w-18 bg-surface-container-low rounded-xl ml-auto" />
+      {/* Filtros + Buscador + Switcher */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="h-9 w-full md:w-96 bg-surface-container-low rounded-xl" />
+        <div className="flex items-center gap-2">
+          <div className="h-9 flex-1 md:w-64 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-9 w-[68px] bg-surface-container-low rounded-xl shrink-0" />
+        </div>
       </div>
 
-      {/* Grid de Recibos de Cobro */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Grid de Cobros (Avatar + badge rectangular + mini-grilla 2×2) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div
             key={i}
-            className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3.5"
+            className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 space-y-3.5"
           >
-            <div className="flex items-center justify-between">
-              <div className="h-3 w-28 bg-surface-container rounded" />
-              <div className="h-5 w-20 bg-surface-container rounded-full" />
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-surface-container shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-28 bg-surface-container-high rounded" />
+                  <div className="h-3 w-24 bg-surface-container rounded" />
+                </div>
+              </div>
+              <div className="h-5 w-16 bg-surface-container rounded-md shrink-0" />
             </div>
 
-            <div className="space-y-1">
-              <div className="h-4 w-36 bg-surface-container-high rounded" />
-              <div className="h-3 w-24 bg-surface-container rounded" />
+            <div className="space-y-3 py-1">
+              <div className="flex items-baseline justify-between">
+                <div className="h-3 w-24 bg-surface-container rounded" />
+                <div className="h-6 w-24 bg-primary/20 rounded-lg" />
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                {[0, 1, 2, 3].map((cell) => (
+                  <div key={cell} className="space-y-1">
+                    <div className="h-2.5 w-14 bg-surface-container/80 rounded" />
+                    <div className="h-3.5 w-20 bg-surface-container-high/80 rounded" />
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-surface-container-low/50 border border-surface-container-high/40 space-y-2">
-              <div className="h-6 w-28 bg-primary/20 rounded" />
-              <div className="h-2.5 w-full bg-surface-container rounded" />
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-surface-container-low">
-              <div className="h-5 w-20 bg-surface-container rounded-md" />
-              <div className="h-7 w-24 bg-surface-container rounded-xl" />
+            <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-low">
+              <div className="h-4 w-24 bg-surface-container rounded" />
+              <div className="h-6 w-6 bg-surface-container rounded-lg" />
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Paginación */}
+      <div className="flex items-center justify-between pt-4 border-t border-surface-container-high/50">
+        <div className="h-4 w-44 bg-surface-container rounded" />
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+          <div className="h-4 w-10 bg-surface-container rounded" />
+          <div className="h-8 w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-lg" />
+        </div>
       </div>
     </div>
   );
@@ -585,7 +631,7 @@ export function SkeletonMovimientos() {
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-36 bg-surface-container-high rounded" />
-                  <div className="h-4 w-16 bg-surface-container rounded-full" />
+                  <div className="h-4 w-16 bg-surface-container rounded-md" />
                 </div>
                 <div className="h-3 w-48 bg-surface-container rounded" />
               </div>
@@ -694,78 +740,71 @@ export function SkeletonConfiguracion() {
 export function SkeletonEspacios() {
   return (
     <div
-      className="h-screen max-h-screen w-full flex flex-col justify-between overflow-y-auto sm:overflow-hidden relative bg-surface text-on-surface antialiased skeleton-shimmer"
+      className="min-h-dvh w-full flex flex-col justify-between overflow-x-hidden relative bg-surface text-on-surface antialiased skeleton-shimmer"
       aria-busy="true"
       aria-label="Cargando espacios"
     >
-      {/* ─── Cabecera superior idéntica a la vista real ─── */}
-      <header className="w-full h-14 shrink-0 border-b border-surface-container-high/60 bg-surface-container-lowest/80 backdrop-blur-md px-3 sm:px-8">
-        <div className="max-w-6xl mx-auto h-full flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7.5 h-7.5 rounded-xl bg-surface-container" />
-            <div className="h-5 w-20 bg-surface-container-high rounded-md" />
+      {/* ─── Cabecera superior idéntica a la vista real (h-16, controles h-9) ─── */}
+      <header className="w-full h-16 shrink-0 border-b border-surface-container-high/60 bg-surface-container-lowest/85 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-surface-container" />
+            <div className="h-5 w-16 bg-surface-container-high rounded-md" />
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-8 h-8 rounded-xl bg-surface-container" />
-            <div className="h-7 w-32 rounded-full bg-surface-container-low border border-surface-container-high/60 hidden sm:block" />
-            <div className="w-8 h-8 rounded-xl bg-surface-container" />
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-surface-container-low border border-surface-container-high/60" />
+            <span className="h-4 w-px bg-surface-container-high/80" aria-hidden="true" />
+            <div className="h-9 w-9 sm:w-40 rounded-xl bg-surface-container-low border border-surface-container-high/60" />
+            <div className="w-9 h-9 rounded-xl bg-surface-container-low border border-surface-container-high/60" />
           </div>
         </div>
       </header>
 
-      {/* ─── Main Content (Hero centrado idéntico a la vista real) ─── */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3 sm:py-5 flex flex-col items-center justify-center overflow-hidden">
-        {/* Centered Hero Section Skeleton */}
-        <div className="text-center max-w-xl mx-auto mb-3 sm:mb-5 px-2 flex flex-col items-center space-y-1.5 w-full">
-          <div className="h-5 w-32 rounded-full bg-primary/10 border border-primary/20" />
-          <div className="h-7 w-64 sm:w-80 max-w-full rounded-xl bg-surface-container-high" />
-          <div className="h-3.5 w-72 sm:w-96 max-w-full rounded bg-surface-container" />
+      {/* ─── Main Content (Hero editorial + grilla responsiva) ─── */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 flex flex-col items-center justify-center">
+        {/* Encabezado centrado */}
+        <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10 flex flex-col items-center space-y-2.5 w-full">
+          <div className="h-4 w-36 rounded-full bg-primary/10" />
+          <div className="h-8 sm:h-9 w-64 sm:w-80 max-w-full rounded-xl bg-surface-container-high" />
+          <div className="h-4 w-72 sm:w-96 max-w-full rounded-md bg-surface-container" />
         </div>
 
-        {/* Centered Workspaces Container Skeleton */}
-        <div className="w-full flex flex-wrap items-stretch justify-center gap-3.5 sm:gap-5 max-w-5xl px-2">
+        {/* Grilla responsiva de tarjetas */}
+        <div className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="bg-surface-container-lowest/90 rounded-2xl border border-surface-container-high/70 p-4 sm:p-5 flex flex-col justify-between w-full max-w-[320px] sm:w-[290px] lg:w-[310px] h-[175px] shadow-2xs"
+              className="bg-surface-container-lowest rounded-2xl sm:rounded-3xl border border-surface-container-high/80 p-5 sm:p-6 flex flex-col justify-between min-h-[184px] shadow-xs"
             >
               <div>
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20" />
-                  <div className="h-5 w-12 rounded-md bg-surface-container/70 border border-surface-container-high/60" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/15" />
+                  <div className="h-6 w-24 rounded-full bg-surface-container-low border border-surface-container-high/60" />
                 </div>
-                <div className="h-5 w-36 rounded-md bg-surface-container-high mt-2.5 mb-2" />
-                <div className="flex items-center gap-1.5">
-                  <div className="h-5 w-24 rounded-md bg-surface-container/60 border border-surface-container-high/50" />
-                  <div className="h-5 w-24 rounded-md bg-surface-container/60 border border-surface-container-high/50" />
-                </div>
+                <div className="h-5 w-40 rounded-md bg-surface-container-high mt-4" />
+                <div className="h-3.5 w-44 rounded bg-surface-container mt-2" />
               </div>
-              <div className="pt-2.5 border-t border-surface-container-high/40 flex items-center justify-between">
-                <div className="h-3 w-20 rounded bg-surface-container" />
-                <div className="h-3.5 w-14 rounded bg-primary/20" />
+              <div className="pt-3.5 mt-5 border-t border-surface-container-low flex items-center justify-between">
+                <div className="h-3 w-24 rounded bg-surface-container" />
+                <div className="h-3.5 w-16 rounded bg-primary/20" />
               </div>
             </div>
           ))}
 
           {/* "+ Crear nuevo espacio" Card Skeleton */}
-          <div className="rounded-2xl border-2 border-dashed border-surface-container-high/80 bg-surface-container-lowest/50 p-4 sm:p-5 flex flex-col items-center justify-center text-center w-full max-w-[320px] sm:w-[290px] lg:w-[310px] h-[175px] shadow-2xs">
-            <div className="w-9 h-9 rounded-xl bg-surface-container mb-2" />
-            <div className="h-4 w-32 rounded bg-surface-container-high mb-1" />
-            <div className="h-3 w-44 rounded bg-surface-container" />
+          <div className="rounded-2xl sm:rounded-3xl border-2 border-dashed border-surface-container-high/90 bg-surface-container-lowest/50 p-5 sm:p-6 flex flex-col items-center justify-center text-center min-h-[184px]">
+            <div className="w-10 h-10 rounded-xl bg-surface-container mb-3" />
+            <div className="h-4 w-36 rounded bg-surface-container-high mb-2" />
+            <div className="h-3 w-48 rounded bg-surface-container" />
           </div>
-        </div>
-
-        {/* Info Tip Skeleton */}
-        <div className="mt-3.5 flex justify-center px-4 w-full">
-          <div className="h-6 w-80 max-w-full rounded-lg bg-surface-container-low/50 border border-surface-container-high/50" />
         </div>
       </main>
 
-      {/* ─── Footer Skeleton ─── */}
-      <footer className="w-full h-9 shrink-0 px-4 sm:px-6 border-t border-surface-container-high/40 bg-surface-container-lowest/80 flex items-center justify-between">
+      {/* ─── Footer Skeleton (h-12) ─── */}
+      <footer className="w-full h-12 shrink-0 px-4 sm:px-6 lg:px-10 border-t border-surface-container-high/50 bg-surface-container-lowest/80 flex items-center">
         <div className="max-w-6xl mx-auto w-full flex items-center justify-between">
-          <div className="h-3 w-48 rounded bg-surface-container" />
-          <div className="h-3 w-36 rounded bg-surface-container hidden sm:block" />
+          <div className="h-3 w-56 rounded bg-surface-container" />
+          <div className="h-3 w-12 rounded bg-surface-container hidden sm:block" />
         </div>
       </footer>
     </div>
