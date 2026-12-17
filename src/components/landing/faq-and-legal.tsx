@@ -15,7 +15,7 @@ export function FaqAccordion() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {faqs.map((faq, index) => {
         const isOpen = openFaqIndex === index;
         const panelId = `faq-panel-${index}`;
@@ -24,29 +24,33 @@ export function FaqAccordion() {
         return (
           <div
             key={faq.pregunta}
-            className="bg-surface-container-lowest border border-surface-container-high/70 rounded-xl overflow-hidden transition-all shadow-2xs hover:border-surface-container-highest"
+            className={`bg-surface-container-lowest border rounded-2xl overflow-hidden transition-all shadow-2xs ${
+              isOpen
+                ? "border-primary/40 shadow-sm"
+                : "border-surface-container-high/80 hover:border-surface-container-highest"
+            }`}
           >
             <button
               id={buttonId}
               type="button"
-              className="w-full px-4 sm:px-5 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-full min-h-[54px] px-4 sm:px-5 py-4 text-left flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               onClick={() => setOpenFaqIndex(isOpen ? null : index)}
               aria-expanded={isOpen}
               aria-controls={panelId}
             >
-              <span className="font-heading text-xs sm:text-sm font-bold text-on-surface pr-2">
+              <span className="font-heading text-sm sm:text-[15px] font-bold text-on-surface pr-2 leading-snug">
                 {faq.pregunta}
               </span>
               <motion.span
                 animate={{ rotate: isOpen ? 180 : 0 }}
                 transition={{ duration: 0.2, ease: "easeInOut" }}
-                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                   isOpen
                     ? "bg-primary text-on-primary"
                     : "bg-surface-container text-on-surface-variant"
                 }`}
               >
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-4 h-4" />
               </motion.span>
             </button>
             <AnimatePresence initial={false}>
@@ -58,10 +62,10 @@ export function FaqAccordion() {
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.24, ease: "easeInOut" }}
+                  transition={{ duration: 0.22, ease: "easeInOut" }}
                   className="overflow-hidden"
                 >
-                  <div className="px-4 sm:px-5 pb-4 pt-1 text-xs text-on-surface-variant leading-relaxed border-t border-surface-container-low">
+                  <div className="px-4 sm:px-5 pb-4 pt-3 text-sm text-on-surface-variant leading-relaxed border-t border-surface-container-low">
                     {faq.respuesta}
                   </div>
                 </motion.div>
