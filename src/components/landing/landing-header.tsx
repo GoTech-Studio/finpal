@@ -51,7 +51,7 @@ export function LandingHeader() {
             setMobileMenuOpen(false);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
-          className="flex items-center gap-2.5 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl px-1 py-1 shrink-0"
+          className="flex items-center gap-2.5 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl py-1 shrink-0"
           aria-label="FinPal Inicio"
         >
           <FinPalLogo size={32} className="w-8 h-8 transition-transform duration-200 group-hover:scale-105" />
