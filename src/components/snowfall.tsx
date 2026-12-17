@@ -36,13 +36,13 @@ export function Snowfall() {
       {FLAKES.map((flake, index) => (
         <span
           key={index}
-          className="finpal-snowflake absolute -top-4 rounded-full bg-slate-400/55 dark:bg-white/70"
+          className="finpal-snowflake absolute -top-4 rounded-full bg-sky-600/65 dark:bg-white/80 shadow-[0_0_3px_rgba(2,132,199,0.22)] dark:shadow-[0_0_4px_rgba(255,255,255,0.3)]"
           style={
             {
               left: flake.left,
               width: `${flake.size}px`,
               height: `${flake.size}px`,
-              opacity: flake.opacity,
+              opacity: Math.min(0.9, flake.opacity + 0.2),
               animationDuration: `${flake.duration}s`,
               animationDelay: `${flake.delay}s`,
               "--snow-drift": `${flake.drift}px`,
