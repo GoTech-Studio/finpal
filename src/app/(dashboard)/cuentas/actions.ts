@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { cuentaDineroSchema } from "@/lib/validations/schemas";
 
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
 
 // ── Listar cuentas del espacio ────────────────────────────────────────────
@@ -88,7 +88,12 @@ export async function getCuentasConSaldo(espacioId: string) {
 
 // ── Saldo calculado de una cuenta (saldo_inicial + movimientos) ───────────
 export async function getSaldoCuenta(cuentaId: string) {
+  if (!isValidUuid(cuentaId)) return 0;
+
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return 0;
+
   const { data: cuenta } = await supabase
     .from("cuentas_dinero")
     .select("saldo_inicial")
@@ -113,6 +118,8 @@ export async function getSaldoCuenta(cuentaId: string) {
 
 // ── Crear cuenta ─────────────────────────────────────────────────────────
 export async function crearCuenta(espacioId: string, formData: FormData) {
+  if (!isValidUuid(espacioId)) return { error: { _global: ["Espacio de trabajo no válido"] } };
+
   const parsed = cuentaDineroSchema.safeParse({
     nombre: formData.get("nombre"),
     tipo: formData.get("tipo"),
@@ -134,6 +141,19 @@ export async function crearCuenta(espacioId: string, formData: FormData) {
   });
   if (!rl.allowed) return { error: { _global: [rl.message!] } };
 
+  const { count } = await supabase
+    .from("cuentas_dinero")
+    .select("id", { count: "exact", head: true })
+    .eq("espacio_id", espacioId);
+
+  if ((count ?? 0) >= QUOTAS.MAX_ACCOUNTS_PER_WORKSPACE) {
+    return {
+      error: {
+        _global: [`Has alcanzado el límite de ${QUOTAS.MAX_ACCOUNTS_PER_WORKSPACE} cuentas en este espacio.`],
+      },
+    };
+  }
+
   const { error } = await supabase.from("cuentas_dinero").insert({
     espacio_id: espacioId,
     nombre: parsed.data.nombre,
@@ -142,7 +162,7 @@ export async function crearCuenta(espacioId: string, formData: FormData) {
     codigo_moneda: parsed.data.codigo_moneda,
   });
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("crearCuenta", error, "No se pudo crear la cuenta.")] } };
 
   revalidatePath("/cuentas");
   return { success: true };
@@ -157,6 +177,14 @@ export async function actualizarCuenta(cuentaId: string, espacioId: string, form
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
+
+  const rl = await checkRateLimit({
+    action: "mutation:cuenta",
+    limit: 25,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: { _global: [rl.message!] } };
 
   const { data: anterior } = await supabase
     .from("cuentas_dinero")
@@ -195,7 +223,7 @@ export async function actualizarCuenta(cuentaId: string, espacioId: string, form
     .eq("id", cuentaId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("actualizarCuenta", error, "No se pudo actualizar la cuenta.")] } };
 
   // Registrar en tabla de auditoría si hubo cambio en el nombre o tipo
   if (anterior.nombre !== parsed.data.nombre || anterior.tipo !== parsed.data.tipo) {
@@ -261,13 +289,21 @@ export async function desactivarCuenta(cuentaId: string, espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:cuenta",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("cuentas_dinero")
     .update({ es_activa: false })
     .eq("id", cuentaId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("desactivarCuenta", error, "No se pudo desactivar la cuenta.") };
 
   revalidatePath("/cuentas");
   return { success: true };
@@ -282,6 +318,14 @@ export async function eliminarODesactivarCuenta(cuentaId: string, espacioId: str
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
+
+  const rl = await checkRateLimit({
+    action: "mutation:cuenta",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
 
   // Verificar si la cuenta tiene transacciones o cobros asociados
   const [{ count: txCount }, { count: pagosCount }] = await Promise.all([
@@ -305,7 +349,7 @@ export async function eliminarODesactivarCuenta(cuentaId: string, espacioId: str
       .eq("id", cuentaId)
       .eq("espacio_id", espacioId);
 
-    if (error) return { error: error.message };
+    if (error) return { error: safeActionError("eliminarODesactivarCuenta:archive", error, "No se pudo archivar la cuenta.") };
 
     revalidatePath("/cuentas");
     revalidatePath("/inicio");
@@ -322,7 +366,7 @@ export async function eliminarODesactivarCuenta(cuentaId: string, espacioId: str
       .eq("id", cuentaId)
       .eq("espacio_id", espacioId);
 
-    if (error) return { error: error.message };
+    if (error) return { error: safeActionError("eliminarODesactivarCuenta:delete", error, "No se pudo eliminar la cuenta.") };
 
     revalidatePath("/cuentas");
     revalidatePath("/inicio");
@@ -344,13 +388,21 @@ export async function reactivarCuenta(cuentaId: string, espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:cuenta",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("cuentas_dinero")
     .update({ es_activa: true })
     .eq("id", cuentaId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("reactivarCuenta", error, "No se pudo reactivar la cuenta.") };
 
   revalidatePath("/cuentas");
   revalidatePath("/inicio");

@@ -2,8 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
+import { encryptFieldSync, decryptFieldSync } from "@/lib/crypto";
+import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
 import { getLocalDateString } from "@/lib/format-date";
+
+const TIPOS_VALIDOS = new Set(["ingreso", "gasto"]);
+const FRECUENCIAS_VALIDAS = new Set(["semanal", "quincenal", "mensual", "anual"]);
 
 export interface MovimientoRecurrente {
   id: string;
@@ -52,7 +57,8 @@ export async function getMovimientosRecurrentes(espacioId: string): Promise<{
     `)
     .eq("espacio_id", espacioId)
     .order("activo", { ascending: false })
-    .order("dia_ejecucion", { ascending: true });
+    .order("dia_ejecucion", { ascending: true })
+    .limit(QUOTAS.MAX_RECURRING_PER_WORKSPACE);
 
   if (error) {
     if (isMissingTableError(error.message)) {
@@ -61,7 +67,12 @@ export async function getMovimientosRecurrentes(espacioId: string): Promise<{
     return { items: [] };
   }
 
-  return { items: (data ?? []) as unknown as MovimientoRecurrente[] };
+  const items = (data ?? []).map((row) => ({
+    ...row,
+    notas: decryptFieldSync(row.notas),
+  })) as unknown as MovimientoRecurrente[];
+
+  return { items };
 }
 
 export async function crearMovimientoRecurrente(
@@ -79,6 +90,8 @@ export async function crearMovimientoRecurrente(
 ) {
   if (!isValidUuid(espacioId)) return { error: "Espacio no válido" };
   if (!isValidUuid(payload.cuenta_dinero_id)) return { error: "Selecciona una cuenta válida" };
+  if (!TIPOS_VALIDOS.has(payload.tipo)) return { error: "Tipo de movimiento no válido" };
+  if (!FRECUENCIAS_VALIDAS.has(payload.frecuencia)) return { error: "Frecuencia no válida" };
 
   const nombre = sanitizeText(payload.nombre, 120);
   if (!nombre) return { error: "Ingresa un nombre (ej. Sueldo, Alquiler)" };
@@ -91,6 +104,25 @@ export async function crearMovimientoRecurrente(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesión expirada" };
+
+  const rl = await checkRateLimit({
+    action: "mutation:recurrente",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
+  const { count: currentCount } = await supabase
+    .from("movimientos_recurrentes")
+    .select("id", { count: "exact", head: true })
+    .eq("espacio_id", espacioId);
+
+  if ((currentCount ?? 0) >= QUOTAS.MAX_RECURRING_PER_WORKSPACE) {
+    return {
+      error: `Has alcanzado el límite de ${QUOTAS.MAX_RECURRING_PER_WORKSPACE} movimientos recurrentes en este espacio.`,
+    };
+  }
 
   let categoriaId: string | null = null;
   const catName = sanitizeText(payload.categoria_nombre, 100);
@@ -115,6 +147,8 @@ export async function crearMovimientoRecurrente(
     }
   }
 
+  const notasLimpias = sanitizeText(payload.notas, 300);
+
   const { error } = await supabase.from("movimientos_recurrentes").insert({
     espacio_id: espacioId,
     cuenta_dinero_id: payload.cuenta_dinero_id,
@@ -125,14 +159,14 @@ export async function crearMovimientoRecurrente(
     frecuencia: payload.frecuencia,
     dia_ejecucion: dia,
     activo: true,
-    notas: sanitizeText(payload.notas, 300) || null,
+    notas: notasLimpias ? encryptFieldSync(notasLimpias) : null,
   });
 
   if (error) {
     if (isMissingTableError(error.message)) {
-      return { error: "Ejecuta la migración SQL 10-espacios-finanzas-personales.sql en Supabase para activar recurrentes." };
+      return { error: "Esta función aún no está habilitada en la base de datos." };
     }
-    return { error: error.message };
+    return { error: safeActionError("crearMovimientoRecurrente", error, "No se pudo guardar el movimiento recurrente.") };
   }
 
   revalidatePath("/movimientos");
@@ -144,13 +178,24 @@ export async function toggleMovimientoRecurrente(id: string, espacioId: string, 
   if (!isValidUuid(id) || !isValidUuid(espacioId)) return { error: "Identificador inválido" };
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sesión expirada" };
+
+  const rl = await checkRateLimit({
+    action: "mutation:recurrente",
+    limit: 30,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("movimientos_recurrentes")
-    .update({ activo, updated_at: new Date().toISOString() })
+    .update({ activo: Boolean(activo), updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("toggleMovimientoRecurrente", error, "No se pudo actualizar el movimiento recurrente.") };
   revalidatePath("/movimientos");
   return { success: true };
 }
@@ -159,13 +204,24 @@ export async function eliminarMovimientoRecurrente(id: string, espacioId: string
   if (!isValidUuid(id) || !isValidUuid(espacioId)) return { error: "Identificador inválido" };
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sesión expirada" };
+
+  const rl = await checkRateLimit({
+    action: "mutation:recurrente",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("movimientos_recurrentes")
     .delete()
     .eq("id", id)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("eliminarMovimientoRecurrente", error, "No se pudo eliminar el movimiento recurrente.") };
   revalidatePath("/movimientos");
   return { success: true };
 }
@@ -180,6 +236,25 @@ export async function ejecutarMovimientoRecurrente(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesión expirada" };
+
+  const rl = await checkRateLimit({
+    action: "mutation:movimiento",
+    limit: 30,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
+  const { count: txCount } = await supabase
+    .from("transacciones")
+    .select("id", { count: "exact", head: true })
+    .eq("espacio_id", espacioId);
+
+  if ((txCount ?? 0) >= QUOTAS.MAX_TRANSACTIONS_PER_WORKSPACE) {
+    return {
+      error: `Has alcanzado el límite de ${QUOTAS.MAX_TRANSACTIONS_PER_WORKSPACE} transacciones en este espacio.`,
+    };
+  }
 
   const { data: rec, error: fetchErr } = await supabase
     .from("movimientos_recurrentes")
@@ -199,10 +274,10 @@ export async function ejecutarMovimientoRecurrente(
     tipo: rec.tipo,
     monto: rec.monto,
     ocurrido_en: hoy,
-    descripcion: `${rec.nombre} (Recurrente)`,
+    descripcion: encryptFieldSync(`${rec.nombre} (Recurrente)`),
   });
 
-  if (txErr) return { error: txErr.message };
+  if (txErr) return { error: safeActionError("ejecutarMovimientoRecurrente", txErr, "No se pudo registrar el movimiento recurrente.") };
 
   await supabase
     .from("movimientos_recurrentes")

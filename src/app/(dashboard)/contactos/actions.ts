@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { contactoSchema } from "@/lib/validations/schemas";
 
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
 import { encryptFieldSync, decryptFieldSync, isEncrypted, autoMigrateRow } from "@/lib/crypto";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
 
@@ -137,7 +137,7 @@ export async function crearContacto(espacioId: string, formData: FormData) {
     notas: encryptFieldSync(parsed.data.notas),
   });
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("crearContacto", error, "No se pudo crear el contacto.")] } };
 
   revalidatePath("/contactos");
   revalidatePath("/inicio");
@@ -163,6 +163,14 @@ export async function actualizarContacto(contactoId: string, espacioId: string, 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:contacto",
+    limit: 30,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: { _global: [rl.message!] } };
+
   const { error } = await supabase
     .from("contactos")
     .update({
@@ -174,7 +182,7 @@ export async function actualizarContacto(contactoId: string, espacioId: string, 
     .eq("id", contactoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("actualizarContacto", error, "No se pudo actualizar el contacto.")] } };
 
   revalidatePath("/contactos");
   revalidatePath("/prestamos");
@@ -192,13 +200,21 @@ export async function archivarContacto(contactoId: string, espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:contacto",
+    limit: 30,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("contactos")
     .update({ archivado_en: new Date().toISOString() })
     .eq("id", contactoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("archivarContacto", error, "No se pudo archivar el contacto.") };
 
   revalidatePath("/contactos");
   revalidatePath("/inicio");
@@ -215,13 +231,21 @@ export async function reactivarContacto(contactoId: string, espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:contacto",
+    limit: 30,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("contactos")
     .update({ archivado_en: null })
     .eq("id", contactoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("reactivarContacto", error, "No se pudo reactivar el contacto.") };
 
   revalidatePath("/contactos");
   revalidatePath("/inicio");

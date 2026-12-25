@@ -9,7 +9,7 @@ import {
   ampliarCapitalSchema,
 } from "@/lib/validations/schemas";
 
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
 import { encryptFieldSync, decryptFieldSync, isEncrypted, autoMigrateRow } from "@/lib/crypto";
 import { getLocalDateString, formatMonthYear, formatDateEs, isoDate, nextMonthDate } from "@/lib/format-date";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
@@ -275,6 +275,10 @@ export async function getPrestamos(espacioId: string) {
 
 // ── Crear préstamo + transacción de entrega ────────────────────────────────
 export async function crearPrestamo(espacioId: string, formData: FormData) {
+  if (!isValidUuid(espacioId)) {
+    return { error: { _global: ["Espacio de trabajo no válido"] } };
+  }
+
   const esHistorico = formData.get("es_historico") === "true";
   const descontarDeCuenta = formData.get("descontar_de_cuenta") !== "false";
   const cuotasHistoricasPagadas = (formData.get("cuotas_historicas_pagadas") as string) || "[]";
@@ -353,7 +357,7 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
         .single();
 
       if (contactoError || !nuevoContacto) {
-        return { error: { _global: [contactoError?.message ?? "No se pudo crear el deudor"] } };
+        return { error: { _global: [safeActionError("crearPrestamo:contacto", contactoError, "No se pudo crear el deudor.")] } };
       }
       contactoId = nuevoContacto.id;
       nombreDeudor = decryptFieldSync(nuevoContacto.nombre) ?? nombreDeudor;
@@ -415,7 +419,7 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
       return {
         error: {
           _global: [
-            "Falta ejecutar el script supabase/setup/9-ventas-credito.sql en Supabase para guardar ventas a crédito.",
+            "La función de ventas a crédito aún no está habilitada en la base de datos.",
           ],
         },
       };
@@ -429,7 +433,9 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
     errPrestamo = fallbackInsert.error;
   }
 
-  if (errPrestamo || !prestamo) return { error: { _global: [errPrestamo?.message ?? "Error al crear el registro"] } };
+  if (errPrestamo || !prestamo) {
+    return { error: { _global: [safeActionError("crearPrestamo", errPrestamo, "No se pudo crear el registro.")] } };
+  }
 
   // Registrar desembolso en transacciones únicamente si es préstamo de dinero (no venta a crédito)
   // y no es histórico (o si el usuario pide descontar)
@@ -451,7 +457,12 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
   if (parsed.data.es_historico) {
     let cuotasFechas: string[] = [];
     try {
-      cuotasFechas = JSON.parse(parsed.data.cuotas_historicas_pagadas);
+      const rawParsed = JSON.parse(parsed.data.cuotas_historicas_pagadas);
+      if (Array.isArray(rawParsed)) {
+        cuotasFechas = rawParsed
+          .filter((f): f is string => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f))
+          .slice(0, 120);
+      }
     } catch {
       cuotasFechas = [];
     }
@@ -550,6 +561,14 @@ export async function actualizarPrestamo(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:prestamo",
+    limit: 25,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: { _global: [rl.message!] } };
+
   const updateData: Record<string, unknown> = {
     nombre: parsed.data.nombre,
     cobra_interes: parsed.data.cobra_interes,
@@ -567,7 +586,7 @@ export async function actualizarPrestamo(
     .eq("id", prestamoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("actualizarPrestamo", error, "No se pudo actualizar el préstamo.")] } };
 
   revalidatePath("/prestamos");
   revalidatePath("/inicio");
@@ -597,6 +616,14 @@ export async function ampliarCapitalPrestamo(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:prestamo",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: { _global: [rl.message!] } };
+
   const { data: actual } = await supabase
     .from("prestamos")
     .select("id, nombre, monto_principal, estado, notas")
@@ -621,7 +648,7 @@ export async function ampliarCapitalPrestamo(
     .eq("id", prestamoId)
     .eq("espacio_id", espacioId);
 
-  if (errUpdate) return { error: { _global: [errUpdate.message] } };
+  if (errUpdate) return { error: { _global: [safeActionError("ampliarCapitalPrestamo", errUpdate, "No se pudo ampliar el capital del préstamo.")] } };
 
   // Registrar desembolso adicional en transacciones
   await supabase.from("transacciones").insert({
@@ -660,13 +687,21 @@ export async function actualizarEstadoPrestamo(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:prestamo",
+    limit: 25,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("prestamos")
     .update({ estado })
     .eq("id", prestamoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("actualizarEstadoPrestamo", error, "No se pudo actualizar el estado del préstamo.") };
 
   revalidatePath("/prestamos");
   revalidatePath("/inicio");
@@ -683,13 +718,21 @@ export async function archivarPrestamo(prestamoId: string, espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:prestamo",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("prestamos")
     .update({ archivado_en: new Date().toISOString() })
     .eq("id", prestamoId)
     .eq("espacio_id", espacioId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("archivarPrestamo", error, "No se pudo archivar el préstamo.") };
 
   revalidatePath("/prestamos");
   revalidatePath("/inicio");
@@ -737,6 +780,14 @@ export async function anularPrestamo(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:prestamo",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   // 1. Camino preferido: reversión atómica en PostgreSQL vía RPC
   const { error: rpcError } = await supabase.rpc("fn_anular_prestamo", {
     p_espacio_id: espacioId,
@@ -751,7 +802,7 @@ export async function anularPrestamo(
   }
 
   if (!esFuncionRpcInexistente(rpcError)) {
-    return { error: `No se pudo eliminar y revertir el préstamo: ${rpcError.message}` };
+    return { error: safeActionError("anularPrestamo:rpc", rpcError, "No se pudo eliminar y revertir el préstamo.") };
   }
 
   // 2. Respaldo coordinado con restauración automática si aún no se aplicó fn_anular_prestamo
@@ -858,13 +909,12 @@ async function anularPrestamoSinRpc(
       .select("*");
 
     if (delTxError) {
-      return { error: `No se pudieron revertir los movimientos del préstamo: ${delTxError.message}` };
+      return { error: safeActionError("anularPrestamoSinRpc:tx", delTxError, "No se pudieron revertir los movimientos del préstamo.") };
     }
     txBorradas = borradas ?? [];
     if (txBorradas.length === 0) {
       return {
-        error:
-          "No tienes permiso para revertir movimientos en este espacio. Aplica el script supabase/setup/7-anulacion-cobros.sql.",
+        error: "No tienes permiso para revertir movimientos en este espacio.",
       };
     }
   }
@@ -884,8 +934,8 @@ async function anularPrestamoSinRpc(
       }
       return {
         error: delPagosError
-          ? `No se pudieron revertir los cobros del préstamo: ${delPagosError.message}`
-          : "No tienes permiso para eliminar cobros asociados. Aplica el script supabase/setup/7-anulacion-cobros.sql.",
+          ? safeActionError("anularPrestamoSinRpc:pagos", delPagosError, "No se pudieron revertir los cobros del préstamo.")
+          : "No tienes permiso para eliminar cobros asociados.",
       };
     }
   }
@@ -915,8 +965,8 @@ async function anularPrestamoSinRpc(
     }
     return {
       error: delPrestamoError
-        ? `No se pudo eliminar el préstamo: ${delPrestamoError.message}`
-        : "No tienes permiso para eliminar préstamos en este espacio. Aplica el script supabase/setup/7-anulacion-cobros.sql.",
+        ? safeActionError("anularPrestamoSinRpc:prestamo", delPrestamoError, "No se pudo eliminar el préstamo.")
+        : "No tienes permiso para eliminar préstamos en este espacio.",
     };
   }
 
