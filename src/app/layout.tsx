@@ -137,7 +137,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-theme="light"
       style={{ colorScheme: "light" }}
       suppressHydrationWarning
-      className={`${geist.variable} ${hankenGrotesk.variable} min-h-full w-full max-w-full overflow-x-hidden antialiased bg-surface text-on-surface [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+      className={`${geist.variable} ${hankenGrotesk.variable} min-h-full w-full max-w-full overflow-x-clip antialiased bg-surface text-on-surface [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
     >
       <head>
         <meta name="theme-color" content="#faf8ff" />
@@ -260,7 +260,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen w-full max-w-full overflow-x-hidden bg-surface text-on-surface flex flex-col [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="min-h-screen w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <EspacioProvider>{children}</EspacioProvider>
       </body>
