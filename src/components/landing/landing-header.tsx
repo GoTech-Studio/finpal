@@ -2,14 +2,15 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import { Menu, X } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { clearSessionAccent } from "@/lib/theme-utils";
+import { scrollToLandingSection } from "./landing-data";
 
 const navLinks = [
-  { href: "#simulador", label: "Simulador" },
+  { href: "#vista-previa", label: "Vista previa" },
   { href: "#alcance", label: "Funciones" },
   { href: "#faq", label: "Preguntas" },
 ];
@@ -67,25 +68,37 @@ export function LandingHeader() {
           {navLinks.map((item) => (
             <a
               key={item.href}
-              className="px-3.5 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-lowest/90 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="px-3 lg:px-3.5 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-lowest/90 text-xs lg:text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               href={item.href}
+              onClick={(e) => {
+                if (scrollToLandingSection(item.href)) {
+                  e.preventDefault();
+                }
+              }}
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 lg:gap-2.5 shrink-0">
           <ThemeToggle className="w-9 h-9 flex items-center justify-center bg-surface-container-low/70 border border-surface-container-high/60" />
 
-          <span className="h-4 w-px bg-surface-container-high/80 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:block h-4 w-px bg-surface-container-high/80 shrink-0" aria-hidden="true" />
 
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+          <Link
+            href="/iniciar-sesion"
+            className="hidden sm:inline-flex items-center justify-center h-9 px-2.5 lg:px-3 rounded-xl text-xs lg:text-sm font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Iniciar sesión
+          </Link>
+
+          <motion.div className="hidden sm:block" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <Link
-              href="/iniciar-sesion"
-              className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-primary text-on-primary text-xs sm:text-sm font-semibold hover:bg-primary-container transition-all cursor-pointer shadow-xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              href="/registrarse"
+              className="inline-flex items-center justify-center h-9 px-3.5 lg:px-4 rounded-xl bg-primary text-on-primary text-xs lg:text-sm font-semibold hover:bg-primary-container transition-all cursor-pointer shadow-xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              Acceder
+              Empezar gratis
             </Link>
           </motion.div>
 
@@ -103,31 +116,37 @@ export function LandingHeader() {
       </div>
 
       {/* Menú móvil desplegable */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            id="landing-mobile-menu"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="md:hidden overflow-hidden border-t border-surface-container-high/60 bg-surface-container-lowest/98 backdrop-blur-xl shadow-lg"
-          >
-            <nav className="px-4 py-3 flex flex-col gap-1" aria-label="Navegación móvil">
-              {navLinks.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="min-h-[44px] px-3.5 flex items-center rounded-xl text-sm font-medium text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mobileMenuOpen && (
+        <div
+          id="landing-mobile-menu"
+          className="md:hidden border-t border-surface-container-high/60 bg-surface-container-lowest/98 backdrop-blur-xl shadow-lg"
+        >
+          <nav className="px-4 py-3 flex flex-col gap-1" aria-label="Navegación móvil">
+            {navLinks.map((item) => (
+              <button
+                key={item.href}
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  scrollToLandingSection(item.href);
+                }}
+                className="w-full text-left min-h-[44px] px-3.5 flex items-center rounded-xl text-sm font-medium text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors touch-manipulation cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+            <div className="pt-2 mt-1 border-t border-surface-container-high/50 sm:hidden">
+              <Link
+                href="/iniciar-sesion"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] px-3.5 flex items-center rounded-xl text-sm font-semibold text-primary hover:bg-surface-container-low transition-colors"
+              >
+                Iniciar sesión
+              </Link>
+            </div>
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

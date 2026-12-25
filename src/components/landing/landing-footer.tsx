@@ -2,7 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
-import { GITHUB_WEB_URL } from "./landing-data";
+import { GITHUB_WEB_URL, scrollToLandingSection } from "./landing-data";
 import { useLandingLegal } from "./landing-legal-provider";
 
 export function LandingFooter() {
@@ -21,13 +21,37 @@ export function LandingFooter() {
         </div>
 
         <nav aria-label="Navegación de pie de página" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium">
-          <a className="hover:text-primary transition-colors py-1" href="#simulador">
-            Simulador
+          <a
+            className="hover:text-primary transition-colors py-1"
+            href="#vista-previa"
+            onClick={(e) => {
+              if (scrollToLandingSection("#vista-previa")) {
+                e.preventDefault();
+              }
+            }}
+          >
+            Vista previa
           </a>
-          <a className="hover:text-primary transition-colors py-1" href="#alcance">
+          <a
+            className="hover:text-primary transition-colors py-1"
+            href="#alcance"
+            onClick={(e) => {
+              if (scrollToLandingSection("#alcance")) {
+                e.preventDefault();
+              }
+            }}
+          >
             Funciones
           </a>
-          <a className="hover:text-primary transition-colors py-1" href="#faq">
+          <a
+            className="hover:text-primary transition-colors py-1"
+            href="#faq"
+            onClick={(e) => {
+              if (scrollToLandingSection("#faq")) {
+                e.preventDefault();
+              }
+            }}
+          >
             Preguntas
           </a>
           <button
