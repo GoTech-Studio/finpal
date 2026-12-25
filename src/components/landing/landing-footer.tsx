@@ -17,7 +17,7 @@ export function LandingFooter() {
             Fin<span className="text-primary">Pal</span>
           </span>
           <span className="text-outline-variant" aria-hidden="true">·</span>
-          <span className="text-xs">© {new Date().getFullYear()} Josué Chacae</span>
+          <span className="text-xs">© {new Date().getFullYear()} GoTech</span>
         </div>
 
         <nav aria-label="Navegación de pie de página" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium">

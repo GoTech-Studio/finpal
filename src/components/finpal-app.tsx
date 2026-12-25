@@ -327,7 +327,7 @@ export function FinPalPage({ page }: { page: PageName }) {
         <div className="p-3 border-t border-surface-container-low">
           <a
             className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/40 text-xs font-medium"
-            href="https://github.com/chacaejosue/finpal.git"
+            href="https://github.com/GoTech-Studio/finpal"
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -353,7 +353,7 @@ export function FinPalPage({ page }: { page: PageName }) {
           <div className="flex items-center gap-4">
             <a
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors border border-surface-container-high/60"
-              href="https://github.com/chacaejosue/finpal.git"
+              href="https://github.com/GoTech-Studio/finpal"
               rel="noopener noreferrer"
               target="_blank"
             >

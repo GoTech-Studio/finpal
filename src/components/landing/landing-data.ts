@@ -1,4 +1,4 @@
-export const GITHUB_WEB_URL = "https://github.com/chacaejosue/finpal";
+export const GITHUB_WEB_URL = "https://github.com/GoTech-Studio/finpal";
 
 export interface BorrowerPreview {
   name: string;
