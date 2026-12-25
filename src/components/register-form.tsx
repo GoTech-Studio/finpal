@@ -3,7 +3,7 @@
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Calculator, Check, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
 interface RegisterFormProps {
   action: (formData: FormData) => void | Promise<void>;
@@ -12,10 +12,6 @@ interface RegisterFormProps {
 export function RegisterForm({ action }: RegisterFormProps) {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
-  const monto = searchParams.get("monto");
-  const tasa = searchParams.get("tasa");
-  const plazo = searchParams.get("plazo");
-  const modalidad = searchParams.get("modalidad");
 
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
@@ -35,8 +31,6 @@ export function RegisterForm({ action }: RegisterFormProps) {
     return { score: 4, label: "Segura", color: "bg-primary" };
   }, [password]);
 
-  const hasSimPrefill = Boolean(monto && tasa && plazo);
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -50,18 +44,6 @@ export function RegisterForm({ action }: RegisterFormProps) {
   return (
     <>
       <form className="space-y-3.5" onSubmit={submit}>
-        {/* Contexto preservado si el usuario llegó desde el simulador */}
-        {hasSimPrefill && (
-          <div className="p-2.5 rounded-xl bg-primary/8 border border-primary/20 flex items-center gap-2.5 text-xs">
-            <Calculator className="w-4 h-4 text-primary shrink-0" />
-            <p className="text-on-surface-variant font-mono text-[11px] truncate">
-              <span className="font-sans font-semibold text-on-surface">Simulación:</span>{" "}
-              ${Number(monto).toLocaleString("en-US")} · {tasa}% · {plazo}m (
-              {modalidad === "frances" ? "Francés" : "Interés"})
-            </p>
-          </div>
-        )}
-
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-on-surface" htmlFor="register-email">
             Correo electrónico
