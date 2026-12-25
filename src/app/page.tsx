@@ -1,52 +1,15 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  BadgePercent,
-  ReceiptText,
-  UserCheck,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { MODO_MANTENIMIENTO } from "@/config/mantenimiento";
 import { PantallaMantenimiento } from "@/components/pantalla-mantenimiento";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { HeroSection } from "@/components/landing/hero-section";
-import { LoanSimulator } from "@/components/landing/loan-simulator";
+import { FeaturesBento } from "@/components/landing/features-bento";
 import { FaqAccordion } from "@/components/landing/faq-and-legal";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingLegalProvider } from "@/components/landing/landing-legal-provider";
 import { Snowfall } from "@/components/snowfall";
-import { faqs, GITHUB_WEB_URL, metrics } from "@/components/landing/landing-data";
-
-const features = [
-  {
-    title: "Cuentas y Billeteras",
-    description:
-      "Controla saldos de efectivo, bancos y billeteras con transferencias y trazabilidad.",
-    tag: "Liquidez",
-    icon: Wallet,
-  },
-  {
-    title: "Préstamos y Ventas a Crédito",
-    description:
-      "Registra dinero prestado o ventas en cuotas sin descontar de tus cuentas, con o sin interés.",
-    tag: "Flexible",
-    icon: BadgePercent,
-  },
-  {
-    title: "Recibos Digitales",
-    description:
-      "Emite comprobantes con folio y desglose claro, listos para compartir o imprimir en PDF.",
-    tag: "PDF & Folio",
-    icon: ReceiptText,
-  },
-  {
-    title: "Kardex de Clientes",
-    description:
-      "Monitorea el historial de cobros, saldos pendientes y el semáforo de puntualidad.",
-    tag: "Historial",
-    icon: UserCheck,
-  },
-];
+import { faqs, GITHUB_WEB_URL } from "@/components/landing/landing-data";
 
 export default function Home() {
   if (MODO_MANTENIMIENTO) {
@@ -59,94 +22,19 @@ export default function Home() {
       <div className="min-h-screen bg-surface text-on-surface antialiased flex flex-col selection:bg-primary-container selection:text-on-primary-container">
         <LandingHeader />
 
-        <main className="w-full pt-16 bg-surface overflow-x-hidden">
+        <main className="w-full pt-16 bg-surface overflow-x-clip">
           <HeroSection />
 
-          {/* ─── CINTILLO DE MÉTRICAS RÁPIDAS ─── */}
-          <section className="w-full py-7 sm:py-8 bg-surface-container-lowest border-b border-surface-container-high/50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 md:gap-0 md:divide-x md:divide-surface-container-high/60 text-center">
-                {metrics.map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="px-3 py-2 rounded-xl md:rounded-none transition-colors"
-                  >
-                    <p
-                      className={`font-heading text-xl sm:text-2xl font-extrabold tracking-tight ${
-                        metric.highlight ? "text-primary" : "text-on-surface"
-                      }`}
-                    >
-                      {metric.value}
-                    </p>
-                    <p className="text-xs sm:text-[13px] text-on-surface-variant font-medium mt-1">
-                      {metric.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <LoanSimulator />
-
-          {/* ─── SECCIÓN: CARACTERÍSTICAS ─── */}
-          <section className="w-full py-16 sm:py-24 bg-surface scroll-mt-20" id="alcance">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-              <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
-                <span className="font-mono text-primary font-semibold text-xs uppercase tracking-widest">
-                  Funciones clave
-                </span>
-                <h2 className="font-heading text-2xl sm:text-4xl font-extrabold text-on-surface mt-2 tracking-tight text-balance">
-                  Todo lo que necesitas, sin ruido
-                </h2>
-                <p className="text-sm sm:text-base text-on-surface-variant mt-2.5 leading-relaxed">
-                  Diseñado para gestionar préstamos, cobros y saldos reales con la claridad de un libro mayor moderno.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                {features.map((feature) => {
-                  const IconComponent = feature.icon;
-                  return (
-                    <div
-                      key={feature.title}
-                      className="group bg-surface-container-lowest p-6 rounded-2xl border border-surface-container-high/80 hover:border-primary/40 hover:shadow-md hover:shadow-primary/[0.05] transition-all duration-200 flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="mb-5 flex items-center justify-between gap-2">
-                          <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary border border-primary/15 flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-colors">
-                            <IconComponent className="w-5 h-5" />
-                          </div>
-                          <span className="text-[11px] font-mono font-semibold text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-full border border-surface-container-high/60">
-                            {feature.tag}
-                          </span>
-                        </div>
-
-                        <h3 className="font-heading text-base sm:text-lg font-bold text-on-surface mb-2 tracking-tight">
-                          {feature.title}
-                        </h3>
-                        <p className="text-sm text-on-surface-variant leading-relaxed">
-                          {feature.description}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
+          <FeaturesBento />
 
           {/* ─── SECCIÓN: PREGUNTAS FRECUENTES ─── */}
-          <section
-            className="w-full py-16 sm:py-20 bg-surface-container-low/60 border-t border-surface-container-high/50 scroll-mt-20"
-            id="faq"
-          >
-            <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <section className="w-full py-16 sm:py-20 bg-surface-container-low/60 border-t border-surface-container-high/50">
+            <div id="faq" className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-[100px]">
               <div className="text-center mb-9 sm:mb-11">
-                <span className="font-mono text-primary font-semibold text-xs uppercase tracking-widest">
+                <p className="font-mono text-primary font-semibold text-xs uppercase tracking-widest leading-none">
                   Dudas rápidas
-                </span>
-                <h2 className="font-heading text-2xl sm:text-4xl font-extrabold text-on-surface mt-2 tracking-tight">
+                </p>
+                <h2 className="font-heading text-2xl sm:text-4xl font-extrabold text-on-surface mt-2.5 tracking-tight">
                   Preguntas frecuentes
                 </h2>
                 <p className="text-sm sm:text-base text-on-surface-variant mt-2">

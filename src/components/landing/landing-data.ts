@@ -1,44 +1,32 @@
 export const GITHUB_WEB_URL = "https://github.com/chacaejosue/finpal";
 
 export interface BorrowerPreview {
-  initials: string;
   name: string;
   detail: string;
   capital: string;
-  interest: string;
-  date: string;
   status: string;
   late: boolean;
 }
 
 export const borrowers: BorrowerPreview[] = [
   {
-    initials: "CR",
     name: "Carlos Ramírez",
     detail: "Préstamo personal",
     capital: "$1,200.00",
-    interest: "+2.5% mes ($30.00)",
-    date: "En 5 días",
     status: "Al día",
     late: false,
   },
   {
-    initials: "MV",
     name: "Mariana Vega",
     detail: "Cuota de taller",
     capital: "$450.00",
-    interest: "+2% mes ($9.00)",
-    date: "Ayer",
-    status: "Con atraso (1 d)",
+    status: "Con atraso",
     late: true,
   },
   {
-    initials: "JP",
     name: "Jorge Peña",
     detail: "Equipos de oficina",
     capital: "$1,800.00",
-    interest: "+3% mes ($54.00)",
-    date: "En 18 días",
     status: "Al día",
     late: false,
   },
@@ -77,9 +65,17 @@ export const faqs = [
   },
 ];
 
-export const metrics = [
-  { value: "100%", label: "Libre de suscripciones", highlight: false },
-  { value: "AES-256", label: "Cifrado en servidor", highlight: true },
-  { value: "En la nube", label: "PC, tablet y móvil", highlight: false },
-  { value: "Multi-espacio", label: "Carteras separadas", highlight: false },
-];
+export function scrollToLandingSection(href: string): boolean {
+  if (typeof window === "undefined" || !href.startsWith("#")) return false;
+  const target = document.getElementById(href.slice(1));
+  if (!target) return false;
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({
+    behavior: reduced ? "auto" : "smooth",
+    block: "start",
+  });
+  return true;
+}

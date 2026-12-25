@@ -5,14 +5,9 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowRight,
-  Banknote,
-  Calculator,
   Check,
-  CheckCircle2,
-  Landmark,
   LogIn,
   ShieldCheck,
-  Wallet,
 } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { ContactAvatar } from "@/components/contact-avatar";
@@ -26,11 +21,17 @@ const tabLabels = {
 
 type MockTabKey = keyof typeof tabLabels;
 
+const tabRoutes: Record<MockTabKey, string> = {
+  resumen: "/inicio",
+  prestamos: "/prestamos",
+  recibo: "/pagos",
+};
+
 export function HeroSection() {
   const [mockTab, setMockTab] = useState<MockTabKey>("resumen");
 
   return (
-    <div className="relative w-full overflow-hidden border-b border-surface-container-high/50 bg-surface">
+    <div className="relative w-full overflow-x-clip border-b border-surface-container-high/50 bg-surface">
       {/* Luz ambiental radial sutil + textura arquitectónica ligera */}
       <div
         aria-hidden="true"
@@ -76,26 +77,18 @@ export function HeroSection() {
             </motion.div>
 
             <motion.div whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }} className="w-full sm:w-auto">
-              <a
+              <Link
                 className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-surface-container-lowest text-on-surface hover:bg-surface-container-low border border-surface-container-high font-semibold text-sm sm:text-base shadow-2xs transition-colors w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                href="#simulador"
+                href="/iniciar-sesion"
               >
-                <Calculator className="w-4 h-4 text-primary" />
-                <span>Simular préstamo</span>
-              </a>
+                <LogIn className="w-4 h-4 text-primary" />
+                <span>Iniciar sesión</span>
+              </Link>
             </motion.div>
           </div>
 
-          {/* Enlace directo a login + sellos minimalistas */}
+          {/* Sellos minimalistas */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-[13px] text-on-surface-variant">
-            <Link
-              href="/iniciar-sesion"
-              className="inline-flex items-center gap-1.5 font-semibold text-primary hover:text-primary-container hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md px-1 py-0.5"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Ya tengo cuenta</span>
-            </Link>
-            <span className="hidden sm:inline text-outline-variant" aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5 font-medium text-on-surface">
               <Check className="w-3.5 h-3.5 text-primary stroke-[3]" /> Gratis sin tarjeta
             </span>
@@ -107,7 +100,8 @@ export function HeroSection() {
 
         {/* ─── ESCENARIO PANORÁMICO INTERACTIVO DEL PANEL ─── */}
         <motion.div
-          className="mt-12 sm:mt-16 max-w-5xl mx-auto relative"
+          id="vista-previa"
+          className="mt-12 sm:mt-16 max-w-5xl mx-auto relative scroll-mt-[100px]"
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
@@ -129,7 +123,9 @@ export function HeroSection() {
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surface-container-lowest border border-surface-container-high/60 font-mono text-[11px] text-outline">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                  <span>finpal.app/inicio</span>
+                  <span className="font-sans font-semibold text-on-surface-variant">FinPal</span>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
+                  <span>{tabRoutes[mockTab]}</span>
                 </div>
               </div>
 
@@ -171,7 +167,7 @@ export function HeroSection() {
             </div>
 
             {/* Contenido del escenario */}
-            <div className="p-4 sm:p-6 bg-surface-container-low/35 min-h-[300px] sm:min-h-[290px] flex flex-col justify-between">
+            <div className="p-4 sm:p-6 bg-surface-container-low/35 min-h-[250px] sm:min-h-[245px] flex flex-col justify-center">
               <AnimatePresence mode="wait">
                 {mockTab === "resumen" && (
                   <motion.div
@@ -183,103 +179,64 @@ export function HeroSection() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="space-y-4"
+                    className="space-y-3"
                   >
-                    {/* Fila de 3 KPIs */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      <div className="col-span-2 sm:col-span-1 rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4">
+                    {/* Fila de 3 KPIs esenciales */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4 sm:p-5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
                           Saldo disponible
                         </p>
                         <p className="mt-1.5 font-heading text-2xl font-extrabold text-on-surface tabular-nums">
                           $4,825.00
                         </p>
-                        <span className="text-xs font-mono text-primary font-semibold">
-                          +12.4% este mes
-                        </span>
                       </div>
 
-                      <div className="rounded-2xl bg-surface-container-lowest border border-primary/25 p-4">
+                      <div className="rounded-2xl bg-surface-container-lowest border border-primary/25 p-4 sm:p-5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                          Capital por cobrar
+                          Por cobrar
                         </p>
-                        <p className="mt-1.5 font-heading text-xl sm:text-2xl font-extrabold text-primary tabular-nums">
+                        <p className="mt-1.5 font-heading text-2xl font-extrabold text-primary tabular-nums">
                           $1,950.00
                         </p>
-                        <span className="text-xs text-on-surface-variant">
+                        <p className="mt-1 text-xs text-on-surface-variant">
                           3 préstamos activos
-                        </span>
+                        </p>
                       </div>
 
-                      <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4">
+                      <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4 sm:p-5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
                           Interés del mes
                         </p>
-                        <p className="mt-1.5 font-heading text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        <p className="mt-1.5 font-heading text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                           +$93.00
                         </p>
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                          94% puntualidad
-                        </span>
                       </div>
                     </div>
 
-                    {/* Fila inferior: Avance de préstamo + Cuentas */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                      <div className="md:col-span-7 rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4 flex flex-col justify-between gap-3">
+                    {/* Destacado único de avance */}
+                    <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4 flex items-center gap-3.5">
+                      <ContactAvatar
+                        name="Carlos Ramírez"
+                        size={34}
+                        className="rounded-full shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-2">
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
                           <span className="font-semibold text-on-surface truncate">
-                            Carlos Ramírez · Préstamo mensual
+                            Carlos Ramírez
                           </span>
                           <span className="font-mono text-xs font-bold text-primary shrink-0">
                             75% recuperado
                           </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-surface-container-high/80 overflow-hidden">
+                        <div className="h-1.5 w-full rounded-full bg-surface-container-high/80 overflow-hidden">
                           <motion.div
                             className="h-full rounded-full bg-primary"
                             initial={{ width: 0 }}
                             animate={{ width: "75%" }}
                             transition={{ duration: 0.75, ease: "easeOut" }}
                           />
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                          <span className="text-on-surface-variant flex items-center gap-1.5 min-w-0 truncate">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                            <span className="truncate">Último abono #FP-842 · Recibo emitido</span>
-                          </span>
-                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                            +$200.00
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="md:col-span-5 rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-4 space-y-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                          Liquidez por cuenta
-                        </p>
-                        <div className="space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-on-surface font-medium truncate">
-                              <Landmark className="w-3.5 h-3.5 text-primary shrink-0" />
-                              Banco Principal
-                            </span>
-                            <span className="font-mono font-bold tabular-nums shrink-0">$2,840.00</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-on-surface font-medium truncate">
-                              <Wallet className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                              Billetera digital
-                            </span>
-                            <span className="font-mono font-bold tabular-nums shrink-0">$1,605.00</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-on-surface font-medium truncate">
-                              <Banknote className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              Efectivo
-                            </span>
-                            <span className="font-mono font-bold tabular-nums shrink-0">$380.00</span>
-                          </div>
                         </div>
                       </div>
                     </div>
@@ -301,7 +258,7 @@ export function HeroSection() {
                     {borrowers.map((b) => (
                       <div
                         key={b.name}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 text-xs sm:text-sm"
+                        className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 text-xs sm:text-sm"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <ContactAvatar
@@ -314,29 +271,21 @@ export function HeroSection() {
                               {b.name}
                             </p>
                             <p className="text-xs text-on-surface-variant truncate">
-                              {b.detail} · <span className="font-mono">{b.interest}</span>
+                              {b.detail}
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-4 shrink-0">
-                          <div className="hidden sm:block text-right">
-                            <p className="text-[11px] text-on-surface-variant">Próximo cobro</p>
-                            <p className={`text-xs font-semibold ${b.late ? "text-error" : "text-on-surface"}`}>
-                              {b.date}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-mono font-bold text-on-surface tabular-nums">
-                              {b.capital}
-                            </p>
-                            <span
-                              className={`inline-flex px-2.5 py-0.5 mt-0.5 rounded-full text-[11px] font-bold ${
-                                b.late ? "badge-atrasado" : "badge-al-dia"
-                              }`}
-                            >
-                              {b.status}
-                            </span>
-                          </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono font-bold text-on-surface tabular-nums">
+                            {b.capital}
+                          </span>
+                          <span
+                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              b.late ? "badge-atrasado" : "badge-al-dia"
+                            }`}
+                          >
+                            {b.status}
+                          </span>
                         </div>
                       </div>
                     ))}
@@ -353,65 +302,43 @@ export function HeroSection() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="max-w-lg mx-auto w-full p-4 sm:p-5 rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high text-xs sm:text-sm space-y-3"
+                    className="max-w-md mx-auto w-full p-5 rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high text-xs sm:text-sm space-y-3.5"
                   >
                     <div className="flex items-center justify-between gap-2 border-b border-surface-container-low pb-3">
                       <div className="flex items-center gap-2 min-w-0">
-                        <FinPalLogo size={24} className="w-6 h-6 shrink-0" />
+                        <FinPalLogo size={22} className="w-5.5 h-5.5 shrink-0" />
                         <span className="font-heading font-bold text-on-surface truncate">
-                          Recibo Digital #FP-842
+                          Recibo #FP-842
                         </span>
                       </div>
                       <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full badge-emerald font-bold shrink-0">
                         Cobrado
                       </span>
                     </div>
-                    <div className="space-y-2 text-xs sm:text-sm">
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="text-on-surface-variant shrink-0">Deudor</span>
-                        <span className="font-semibold text-on-surface text-right">
-                          Carlos Ramírez
+                    <div className="space-y-2.5 text-xs sm:text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-on-surface-variant shrink-0">Cliente</span>
+                        <span className="inline-flex items-center gap-2 font-semibold text-on-surface min-w-0">
+                          <ContactAvatar name="Carlos Ramírez" size={20} className="rounded-full shrink-0" />
+                          <span className="truncate">Carlos Ramírez</span>
                         </span>
                       </div>
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="text-on-surface-variant shrink-0">Concepto</span>
-                        <span className="font-semibold text-on-surface text-right">
-                          Préstamo personal · Abono mensual
-                        </span>
-                      </div>
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center justify-between gap-3">
                         <span className="text-on-surface-variant shrink-0">Desglose</span>
                         <span className="font-mono text-xs text-on-surface-variant text-right tabular-nums">
-                          $170.00 capital + $30.00 interés
+                          $170.00 capital · $30.00 interés
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3 font-bold pt-2.5 border-t border-surface-container-low">
                         <span className="text-on-surface">Total cobrado</span>
-                        <span className="text-primary font-heading text-base font-extrabold tabular-nums">
+                        <span className="text-primary font-heading text-lg font-extrabold tabular-nums">
                           $200.00
                         </span>
                       </div>
                     </div>
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant border-t border-surface-container-low">
-                      <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-                        <Check className="w-3.5 h-3.5 shrink-0" /> Listo para compartir o imprimir en PDF
-                      </span>
-                      <span className="font-mono text-[11px]">Folio verificado</span>
-                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {/* Barra inferior sutil */}
-              <div className="pt-3.5 mt-4 flex items-center justify-between gap-2 text-xs text-on-surface-variant border-t border-surface-container-high/50">
-                <span className="truncate">
-                  Espacio activo: <b className="text-on-surface">Principal</b>
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-primary shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                  Sincronizado
-                </span>
-              </div>
             </div>
           </div>
         </motion.div>
