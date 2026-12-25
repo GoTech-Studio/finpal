@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -9,7 +10,16 @@ import { AI_AND_SCRAPER_BOT_REGEX } from "@/lib/rate-limit";
 const ACTIVITY_COOKIE = "finpal_last_active";
 const LEGACY_ACTIVITY_COOKIE = "finora_last_active";
 
-export async function middleware(request: NextRequest) {
+function isValidMaintenanceBypass(provided: string | null): boolean {
+  const expected = process.env.MAINTENANCE_BYPASS_TOKEN;
+  if (!provided || !expected) return false;
+  const providedBuf = Buffer.from(provided, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (providedBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(providedBuf, expectedBuf);
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── 1. Bloqueo en el borde contra Scrapers y Bots de Entrenamiento de IA ──
@@ -35,7 +45,7 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith("/api") ||
       pathname === "/mantenimiento" ||
       (pathname.startsWith("/google") && pathname.endsWith(".html")) ||
-      request.nextUrl.searchParams.has("bypass");
+      isValidMaintenanceBypass(request.nextUrl.searchParams.get("bypass"));
 
     if (!isExcluded) {
       const url = request.nextUrl.clone();
@@ -121,6 +131,10 @@ export async function middleware(request: NextRequest) {
         "Tu sesión ha expirado por inactividad. Por favor ingresa nuevamente."
       );
       const redirectRes = NextResponse.redirect(url);
+      // Propagar cookies modificadas por supabase.auth.signOut() (borrado de tokens sb-*)
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        redirectRes.cookies.set(cookie);
+      });
       redirectRes.cookies.delete(ACTIVITY_COOKIE);
       redirectRes.cookies.delete(LEGACY_ACTIVITY_COOKIE);
       return redirectRes;
