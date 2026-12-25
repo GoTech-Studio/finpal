@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   description:
     "Sistema web integral y privado para control de préstamos personales, cobro mensual de intereses, amortizaciones de capital, registro de gastos y balance de cuentas.",
   applicationName: "FinPal",
-  authors: [{ name: "Josué Chacae", url: "https://github.com/chacaejosue" }],
+  authors: [{ name: "GoTech", url: "https://github.com/GoTech-Studio" }],
   generator: "Next.js",
   keywords: [
     "finpal",
@@ -208,9 +208,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     priceCurrency: "USD",
                   },
                   author: {
-                    "@type": "Person",
-                    name: "Josué Chacae",
-                    url: "https://github.com/chacaejosue",
+                    "@type": "Organization",
+                    name: "GoTech",
+                    url: "https://github.com/GoTech-Studio",
                   },
                   featureList: [
                     "Control de préstamos personales con interés mensual",
@@ -227,7 +227,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   name: "FinPal",
                   url: SITE_URL,
                   logo: `${SITE_URL}/icon.png`,
-                  sameAs: ["https://github.com/chacaejosue/finpal"],
+                  sameAs: ["https://github.com/GoTech-Studio/finpal"],
                 },
                 {
                   "@type": "WebSite",
