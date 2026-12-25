@@ -9,6 +9,8 @@ export const QUOTAS = {
   MAX_IMPORT_ROWS_PER_BATCH: 200,
   MAX_CONTACTS_PER_WORKSPACE: 1000,
   MAX_LOANS_PER_WORKSPACE: 1000,
+  MAX_ACCOUNTS_PER_WORKSPACE: 50,
+  MAX_RECURRING_PER_WORKSPACE: 100,
   MAX_TRANSACTIONS_PER_WORKSPACE: 10000,
   MAX_QUERY_LIMIT: 500,
 } as const;
@@ -47,16 +49,22 @@ function cleanupExpired(now: number) {
 export async function getClientIp(): Promise<string> {
   try {
     const hdrs = await headers();
+    const vercelIp = hdrs.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) return vercelIp;
+
+    const cfIp = hdrs.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
+
+    const realIp = hdrs.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+
     const xff = hdrs.get("x-forwarded-for");
     if (xff) {
       const firstIp = xff.split(",")[0]?.trim();
       if (firstIp) return firstIp;
     }
-    return (
-      hdrs.get("x-real-ip") ||
-      hdrs.get("cf-connecting-ip") ||
-      "127.0.0.1"
-    );
+
+    return "127.0.0.1";
   } catch {
     return "127.0.0.1";
   }

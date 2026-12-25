@@ -1,24 +1,27 @@
 import crypto from "node:crypto";
+import { after } from "next/server";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12; // 96 bits recomendado para AES-GCM
 const PREFIX = "enc:v1:";
+const ENCRYPTED_FORMAT_REGEX = /^enc:v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/i;
+const MASTER_KEY_HEX_REGEX = /^[0-9a-f]{64}$/i;
 
 function getMasterKey(): Buffer {
   const keyHex = process.env.APP_ENCRYPTION_KEY;
-  if (!keyHex || keyHex.length !== 64) {
+  if (!keyHex || !MASTER_KEY_HEX_REGEX.test(keyHex)) {
     throw new Error(
-      "APP_ENCRYPTION_KEY no configurada o no tiene 64 caracteres hexadecimales (32 bytes)"
+      "APP_ENCRYPTION_KEY no configurada o no tiene 64 caracteres hexadecimales válidos (32 bytes)"
     );
   }
   return Buffer.from(keyHex, "hex");
 }
 
 /**
- * Comprueba si un valor ya está cifrado con el prefijo enc:v1:
+ * Comprueba si un valor cumple el formato completo cifrado enc:v1:<iv>:<tag>:<ciphertext>
  */
 export function isEncrypted(value: unknown): boolean {
-  return typeof value === "string" && value.startsWith(PREFIX);
+  return typeof value === "string" && ENCRYPTED_FORMAT_REGEX.test(value);
 }
 
 /**
@@ -98,8 +101,7 @@ export function autoMigrateRow(
   rowId: string,
   fieldsToUpdate: Record<string, string | null | undefined>
 ): void {
-  // Disparar en segundo plano sin bloquear el hilo principal ni la respuesta al usuario
-  (async () => {
+  const run = async () => {
     try {
       const payload: Record<string, string | null> = {};
       for (const [key, val] of Object.entries(fieldsToUpdate)) {
@@ -113,6 +115,12 @@ export function autoMigrateRow(
     } catch {
       // Ignorar de forma segura en caso de desconexión o fallo temporal
     }
-  })();
+  };
+
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
 }
 

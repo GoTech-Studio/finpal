@@ -5,7 +5,16 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { workspaceSchema } from "@/lib/validations/workspace";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ── Listar espacios del usuario autenticado ───────────────────────────────
 export async function getEspacios() {
@@ -101,7 +110,7 @@ export async function crearEspacio(formData: FormData) {
     error = retry.error;
   }
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("crearEspacio", error, "No se pudo crear el espacio de trabajo.")] } };
 
   revalidatePath("/espacios");
   return { success: true };
@@ -114,13 +123,21 @@ export async function eliminarEspacio(espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:workspace",
+    limit: 10,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("espacios_trabajo")
     .delete()
     .eq("id", espacioId)
     .eq("propietario_id", user.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("eliminarEspacio", error, "No se pudo eliminar el espacio de trabajo.") };
 
   revalidatePath("/espacios");
   return { success: true };
@@ -129,16 +146,30 @@ export async function eliminarEspacio(espacioId: string) {
 // ── Actualizar zona horaria del espacio de trabajo ────────────────────────
 export async function actualizarZonaHorariaEspacio(espacioId: string, zonaHoraria: string) {
   if (!isValidUuid(espacioId)) return { error: "Identificador de espacio no válido" };
+  const cleanTz = sanitizeText(zonaHoraria, 100);
+  if (!cleanTz || !isValidTimeZone(cleanTz)) {
+    return { error: "Zona horaria no válida" };
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:workspace",
+    limit: 15,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("espacios_trabajo")
-    .update({ zona_horaria: zonaHoraria })
-    .eq("id", espacioId);
+    .update({ zona_horaria: cleanTz })
+    .eq("id", espacioId)
+    .eq("propietario_id", user.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("actualizarZonaHorariaEspacio", error, "No se pudo actualizar la zona horaria.") };
 
   revalidatePath("/configuracion");
   revalidatePath("/inicio");
@@ -157,12 +188,21 @@ export async function actualizarMonedaEspacio(espacioId: string, codigoMoneda: s
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:workspace",
+    limit: 15,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("espacios_trabajo")
     .update({ codigo_moneda: norm })
-    .eq("id", espacioId);
+    .eq("id", espacioId)
+    .eq("propietario_id", user.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("actualizarMonedaEspacio", error, "No se pudo actualizar la moneda.") };
 
   revalidatePath("/configuracion");
   revalidatePath("/inicio");
@@ -179,12 +219,21 @@ export async function actualizarNombreEspacio(espacioId: string, nuevoNombre: st
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:workspace",
+    limit: 15,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("espacios_trabajo")
     .update({ nombre: clean })
-    .eq("id", espacioId);
+    .eq("id", espacioId)
+    .eq("propietario_id", user.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("actualizarNombreEspacio", error, "No se pudo actualizar el nombre del espacio.") };
 
   revalidatePath("/configuracion");
   revalidatePath("/inicio");
@@ -205,12 +254,21 @@ export async function actualizarTipoEspacio(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:workspace",
+    limit: 15,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   const { error } = await supabase
     .from("espacios_trabajo")
     .update({ tipo_espacio: tipoEspacio })
-    .eq("id", espacioId);
+    .eq("id", espacioId)
+    .eq("propietario_id", user.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("actualizarTipoEspacio", error, "No se pudo actualizar el tipo de espacio.") };
 
   revalidatePath("/configuracion");
   revalidatePath("/inicio");

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { pagoPrestamoSchema } from "@/lib/validations/schemas";
 
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
 import { encryptFieldSync, decryptFieldSync, isEncrypted, autoMigrateRow } from "@/lib/crypto";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
 
@@ -117,7 +117,7 @@ export async function registrarPago(espacioId: string, formData: FormData) {
   });
 
   if (rpcError) {
-    return { error: { _global: [rpcError.message] } };
+    return { error: { _global: [safeActionError("registrarPago", rpcError, "No se pudo registrar el cobro.")] } };
   }
 
   // Consultar el registro de cobro recién creado para emitir el comprobante
@@ -192,6 +192,14 @@ export async function anularPago(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
 
+  const rl = await checkRateLimit({
+    action: "mutation:pago",
+    limit: 20,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
+
   // 1. Camino preferido: reversión atómica en PostgreSQL (todo o nada)
   const { error: rpcError } = await supabase.rpc("fn_anular_cobro_prestamo", {
     p_espacio_id: espacioId,
@@ -206,7 +214,7 @@ export async function anularPago(
   }
 
   if (!esFuncionInexistente(rpcError)) {
-    return { error: `No se pudo revertir el cobro: ${rpcError.message}` };
+    return { error: safeActionError("anularPago:rpc", rpcError, "No se pudo revertir el cobro.") };
   }
 
   // 2. Respaldo (si aún no se aplicó supabase/setup/7-anulacion-cobros.sql):
@@ -289,12 +297,11 @@ async function anularPagoSinRpc(
       .in("id", Array.from(idsTx))
       .select("*");
 
-    if (delTxError) return { error: `No se pudo eliminar el ingreso del cobro: ${delTxError.message}` };
+    if (delTxError) return { error: safeActionError("anularPagoSinRpc:tx", delTxError, "No se pudo eliminar el ingreso del cobro.") };
     txBorradas = borradas ?? [];
     if (txBorradas.length === 0) {
       return {
-        error:
-          "No tienes permiso para eliminar movimientos en este espacio. Pide al administrador que aplique el script supabase/setup/7-anulacion-cobros.sql.",
+        error: "No tienes permiso para eliminar movimientos en este espacio.",
       };
     }
   }
@@ -314,8 +321,8 @@ async function anularPagoSinRpc(
     }
     return {
       error: delError
-        ? `No se pudo revertir el cobro: ${delError.message}`
-        : "No tienes permiso para eliminar cobros en este espacio. Pide al administrador que aplique el script supabase/setup/7-anulacion-cobros.sql.",
+        ? safeActionError("anularPagoSinRpc:pago", delError, "No se pudo revertir el cobro.")
+        : "No tienes permiso para eliminar cobros en este espacio.",
     };
   }
 

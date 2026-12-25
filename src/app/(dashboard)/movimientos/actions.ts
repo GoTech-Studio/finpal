@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { transaccionSchema } from "@/lib/validations/schemas";
 
-import { isValidUuid, sanitizeText } from "@/lib/security";
+import { isValidUuid, safeActionError, sanitizeText } from "@/lib/security";
 import { encryptFieldSync, decryptFieldSync, isEncrypted, autoMigrateRow } from "@/lib/crypto";
 import { checkRateLimit, QUOTAS } from "@/lib/rate-limit";
 import { anularPago } from "@/app/(dashboard)/pagos/actions";
@@ -153,7 +153,7 @@ export async function registrarMovimiento(espacioId: string, formData: FormData)
       },
     ]);
 
-    if (txError) return { error: { _global: [txError.message] } };
+    if (txError) return { error: { _global: [safeActionError("registrarMovimiento:transfer", txError, "No se pudo registrar la transferencia.")] } };
 
     revalidatePath("/movimientos");
     revalidatePath("/cuentas");
@@ -207,7 +207,7 @@ export async function registrarMovimiento(espacioId: string, formData: FormData)
     categoria_id: finalCategoriaId,
   });
 
-  if (error) return { error: { _global: [error.message] } };
+  if (error) return { error: { _global: [safeActionError("registrarMovimiento", error, "No se pudo registrar el movimiento.")] } };
 
   revalidatePath("/movimientos");
   revalidatePath("/cuentas");
@@ -219,7 +219,7 @@ export async function registrarMovimiento(espacioId: string, formData: FormData)
 // Supabase no devuelve error cuando RLS bloquea un DELETE (simplemente borra 0 filas),
 // por eso cada borrado se verifica antes de registrar la auditoría.
 const MENSAJE_SIN_PERMISO =
-  "No se pudo eliminar el movimiento: tu usuario no tiene permiso de borrado en este espacio. Pide al administrador que aplique el script supabase/setup/7-anulacion-cobros.sql.";
+  "No se pudo eliminar el movimiento: no tienes permiso de borrado en este espacio.";
 
 export async function eliminarMovimiento(txId: string, espacioId: string) {
   if (!isValidUuid(txId) || !isValidUuid(espacioId)) {
@@ -229,6 +229,14 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/iniciar-sesion");
+
+  const rl = await checkRateLimit({
+    action: "mutation:movimiento",
+    limit: 25,
+    windowMs: 60_000,
+    identifier: user.id,
+  });
+  if (!rl.allowed) return { error: rl.message! };
 
   const { data: tx } = await supabase
     .from("transacciones")
@@ -274,7 +282,7 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
       .eq("espacio_id", espacioId)
       .select("id");
 
-    if (delTxError) return { error: delTxError.message };
+    if (delTxError) return { error: safeActionError("eliminarMovimiento:desembolso", delTxError, "No se pudo eliminar el desembolso.") };
     if (!txBorradas || txBorradas.length === 0) return { error: MENSAJE_SIN_PERMISO };
 
     await supabase.from("auditoria_cambios").insert({
@@ -290,7 +298,11 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
         cuenta_dinero_id: tx.cuenta_dinero_id,
         prestamo_id: tx.prestamo_id,
         ocurrido_en: tx.ocurrido_en,
-        descripcion: decryptFieldSync(tx.descripcion),
+        descripcion: tx.descripcion
+          ? isEncrypted(tx.descripcion)
+            ? tx.descripcion
+            : encryptFieldSync(tx.descripcion)
+          : null,
       }),
       valor_nuevo: "eliminado",
       motivo: "Desembolso de préstamo revertido y eliminado por el usuario",
@@ -348,7 +360,7 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
       .eq("espacio_id", espacioId)
       .select("id");
 
-    if (delTxError) return { error: delTxError.message };
+    if (delTxError) return { error: safeActionError("eliminarMovimiento:cobro", delTxError, "No se pudo eliminar el cobro.") };
     if (!txBorradas || txBorradas.length === 0) return { error: MENSAJE_SIN_PERMISO };
 
     await supabase.from("auditoria_cambios").insert({
@@ -362,7 +374,11 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
         cuenta_dinero_id: tx.cuenta_dinero_id,
         prestamo_id: tx.prestamo_id,
         ocurrido_en: tx.ocurrido_en,
-        descripcion: decryptFieldSync(tx.descripcion),
+        descripcion: tx.descripcion
+          ? isEncrypted(tx.descripcion)
+            ? tx.descripcion
+            : encryptFieldSync(tx.descripcion)
+          : null,
       }),
       valor_nuevo: "eliminado",
       motivo: "Transacción de cobro eliminada por el usuario",
@@ -389,7 +405,7 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
       .eq("espacio_id", espacioId)
       .select("id");
 
-    if (error) return { error: error.message };
+    if (error) return { error: safeActionError("eliminarMovimiento:transfer", error, "No se pudo eliminar la transferencia.") };
     if (!borradas || borradas.length === 0) return { error: MENSAJE_SIN_PERMISO };
 
     await supabase.from("auditoria_cambios").insert({
@@ -403,7 +419,11 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
         cuenta_dinero_id: tx.cuenta_dinero_id,
         transfer_group_id: tx.transfer_group_id,
         ocurrido_en: tx.ocurrido_en,
-        descripcion: decryptFieldSync(tx.descripcion),
+        descripcion: tx.descripcion
+          ? isEncrypted(tx.descripcion)
+            ? tx.descripcion
+            : encryptFieldSync(tx.descripcion)
+          : null,
       }),
       valor_nuevo: "eliminado",
       motivo: "Transferencia entre cuentas eliminada por el usuario",
@@ -428,7 +448,7 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
     .eq("espacio_id", espacioId)
     .select("id");
 
-  if (error) return { error: error.message };
+  if (error) return { error: safeActionError("eliminarMovimiento", error, "No se pudo eliminar el movimiento.") };
   if (!borradas || borradas.length === 0) return { error: MENSAJE_SIN_PERMISO };
 
   await supabase.from("auditoria_cambios").insert({
@@ -442,7 +462,11 @@ export async function eliminarMovimiento(txId: string, espacioId: string) {
       monto: Number(tx.monto),
       cuenta_dinero_id: tx.cuenta_dinero_id,
       ocurrido_en: tx.ocurrido_en,
-      descripcion: decryptFieldSync(tx.descripcion),
+      descripcion: tx.descripcion
+        ? isEncrypted(tx.descripcion)
+          ? tx.descripcion
+          : encryptFieldSync(tx.descripcion)
+        : null,
     }),
     valor_nuevo: "eliminado",
     motivo: "Movimiento eliminado por el usuario",
@@ -510,8 +534,24 @@ export async function getAuditoriaEliminaciones(
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data ?? []).map((row: any) => ({
-    ...row,
-    perfiles: Array.isArray(row.perfiles) ? row.perfiles[0] : row.perfiles,
-  }));
+  return (data ?? []).map((row: any) => {
+    let valorAnterior = row.valor_anterior;
+    if (typeof valorAnterior === "string") {
+      try {
+        const parsed = JSON.parse(valorAnterior) as Record<string, unknown>;
+        if (parsed && typeof parsed.descripcion === "string") {
+          parsed.descripcion = decryptFieldSync(parsed.descripcion);
+          valorAnterior = JSON.stringify(parsed);
+        }
+      } catch {
+        // Mantener valor original si no es JSON
+      }
+    }
+
+    return {
+      ...row,
+      valor_anterior: valorAnterior,
+      perfiles: Array.isArray(row.perfiles) ? row.perfiles[0] : row.perfiles,
+    };
+  });
 }

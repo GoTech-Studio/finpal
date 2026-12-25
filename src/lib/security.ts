@@ -19,8 +19,8 @@ export function isValidUuid(id: unknown): id is string {
 }
 
 /**
- * Sanitiza texto genérico ingresado por el usuario eliminando etiquetas HTML y scripts potencialmente peligrosos
- * para prevenir ataques XSS almacenados, preservando caracteres en español y puntuación normal.
+ * Sanitiza texto genérico ingresado por el usuario eliminando etiquetas HTML y caracteres de control
+ * para prevenir contenido peligroso, preservando caracteres en español y comparaciones legítimas (ej. "< 3%").
  */
 export function sanitizeText(val: unknown, maxLength = 1000): string {
   if (val == null) return "";
@@ -28,10 +28,18 @@ export function sanitizeText(val: unknown, maxLength = 1000): string {
   if (str.length > maxLength) {
     str = str.slice(0, maxLength);
   }
-  // Eliminar caracteres de control y etiquetas HTML
   return str
-    .replace(/<[^>]*>?/gm, "") // Eliminar etiquetas HTML <...>
+    .replace(/<\/?[a-z][^>]*>/gi, "") // Eliminar etiquetas HTML reales sin recortar comparaciones como "< 3%"
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ""); // Eliminar nulos y caracteres de control
+}
+
+/**
+ * Registra el error técnico en el servidor y devuelve un mensaje seguro para el cliente,
+ * evitando filtrar detalles internos de PostgreSQL o rutas de scripts SQL.
+ */
+export function safeActionError(context: string, err: unknown, fallback: string): string {
+  console.error(`[${context}]`, err);
+  return fallback;
 }
 
 /**
