@@ -1404,11 +1404,11 @@ function ContactosView({
       </motion.div>
 
       {/* Barra de Filtros, Búsqueda y Selector de Modo */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-surface-container-low p-1 rounded-xl">
           {[
             { id: "todos", label: `Todos (${contactos.length})` },
-            { id: "con_deuda", label: "Con deuda activa" },
+            { id: "con_deuda", label: "Con deuda" },
             { id: "atrasados", label: "Con atraso" },
             { id: "sin_deuda", label: "Sin deuda" },
           ].map((f) => (
@@ -1907,8 +1907,7 @@ function PrestamosView({
 }) {
   const [tab, setTab] = useState<"activos" | "pagados">("activos");
   const [busqueda, setBusqueda] = useState("");
-  const [subFiltro, setSubFiltro] = useState<"todos" | "al_dia" | "atrasados" | "vencen_hoy">("todos");
-  const [filtroTipoRegistro, setFiltroTipoRegistro] = useState<"todos" | "prestamo" | "venta_credito">("todos");
+  const [subFiltro, setSubFiltro] = useState<"todos" | "al_dia" | "atrasados">("todos");
   const [prestamoAAnular, setPrestamoAAnular] = useState<Prestamo | null>(null);
   const [isAnulandoPrestamo, setIsAnulandoPrestamo] = useState(false);
 
@@ -1981,14 +1980,9 @@ function PrestamosView({
 
   const displayed = useMemo(() => {
     return baseDisplayed.filter((l) => {
-      if (filtroTipoRegistro !== "todos") {
-        const tipo = l.tipo_registro === "venta_credito" ? "venta_credito" : "prestamo";
-        if (tipo !== filtroTipoRegistro) return false;
-      }
       if (tab === "activos") {
         if (subFiltro === "al_dia" && l.estado !== "activo") return false;
         if (subFiltro === "atrasados" && l.estado !== "atrasado") return false;
-        if (subFiltro === "vencen_hoy" && !l.vence_hoy) return false;
       }
       if (busqueda.trim()) {
         const q = busqueda.toLowerCase().trim();
@@ -1998,7 +1992,7 @@ function PrestamosView({
       }
       return true;
     });
-  }, [baseDisplayed, tab, subFiltro, filtroTipoRegistro, busqueda]);
+  }, [baseDisplayed, tab, subFiltro, busqueda]);
 
   const totalPaginas = Math.max(1, Math.ceil(displayed.length / porPagina));
   const paginaClamped = Math.min(pagina, totalPaginas);
@@ -2117,70 +2111,48 @@ function PrestamosView({
         </div>
       </motion.div>
 
-      {/* Barra unificada de filtros + buscador */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, delay: 0.02 }}
-        className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50">
+      {/* Barra de Búsqueda, Filtros y Conmutador de Vista (estándar Cobros) */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-surface-container-low p-1 rounded-xl">
+          {[
+            { id: "por_cobrar", label: `Por cobrar (${activos.length})`, active: tab === "activos" && subFiltro === "todos" },
+            { id: "al_dia", label: "Al día", active: tab === "activos" && subFiltro === "al_dia" },
+            { id: "atrasados", label: "Con atraso", active: tab === "activos" && subFiltro === "atrasados" },
+            { id: "saldados", label: `Saldados (${pagados.length})`, active: tab === "pagados" },
+          ].map((f) => (
             <button
+              key={f.id}
               type="button"
-              onClick={() => setTab("activos")}
-              className={`h-7 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                tab === "activos" ? "bg-surface-container-lowest text-primary shadow-2xs" : "text-on-surface-variant hover:text-on-surface"
+              onClick={() => {
+                setPagina(1);
+                if (f.id === "saldados") {
+                  setTab("pagados");
+                  setSubFiltro("todos");
+                } else {
+                  setTab("activos");
+                  setSubFiltro(f.id === "por_cobrar" ? "todos" : (f.id as "al_dia" | "atrasados"));
+                }
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                f.active
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              Por cobrar {activos.length > 0 && <span className="ml-1 font-mono opacity-75">{activos.length}</span>}
+              {f.label}
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("pagados")}
-              className={`h-7 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                tab === "pagados" ? "bg-surface-container-lowest text-primary shadow-2xs" : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              Saldados {pagados.length > 0 && <span className="ml-1 font-mono opacity-75">{pagados.length}</span>}
-            </button>
-          </div>
-
-          {tab === "activos" && (
-            <select
-              aria-label="Filtrar por estado"
-              value={subFiltro}
-              onChange={(e) => setSubFiltro(e.target.value as typeof subFiltro)}
-              className="h-9 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
-            >
-              <option value="todos">Estado: Todos</option>
-              <option value="al_dia">Al día</option>
-              <option value="atrasados">Con atraso</option>
-              <option value="vencen_hoy">Vencen hoy</option>
-            </select>
-          )}
-
-          <select
-            aria-label="Filtrar por tipo de registro"
-            value={filtroTipoRegistro}
-            onChange={(e) => setFiltroTipoRegistro(e.target.value as typeof filtroTipoRegistro)}
-            className="h-9 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
-          >
-            <option value="todos">Tipo: Todos</option>
-            <option value="prestamo">Solo préstamos</option>
-            <option value="venta_credito">Ventas a crédito</option>
-          </select>
+          ))}
         </div>
 
-        <div className="flex items-center gap-2 w-full lg:w-auto">
-          <div className="relative flex-1 lg:w-60">
-            <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar contacto o concepto..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/70 text-base sm:text-xs text-on-surface placeholder:text-outline/75 focus:outline-none focus:border-primary"
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs text-on-surface focus:outline-none focus:border-primary"
             />
             {busqueda && (
               <button
@@ -2193,14 +2165,14 @@ function PrestamosView({
             )}
           </div>
 
-          <div className="flex items-center gap-0.5 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50 shrink-0 h-9">
+          <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl shrink-0">
             <button
               type="button"
               onClick={() => {
                 setViewMode("grid");
                 try { localStorage.setItem("finpal_prestamos_view", "grid"); } catch {}
               }}
-              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-all cursor-pointer ${
+              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 viewMode === "grid"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -2208,7 +2180,7 @@ function PrestamosView({
               title="Vista en tarjetas"
               aria-label="Vista en tarjetas"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -2216,7 +2188,7 @@ function PrestamosView({
                 setViewMode("compact");
                 try { localStorage.setItem("finpal_prestamos_view", "compact"); } catch {}
               }}
-              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-all cursor-pointer ${
+              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 viewMode === "compact"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -2224,11 +2196,11 @@ function PrestamosView({
               title="Vista en lista"
               aria-label="Vista en lista"
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-4 h-4" />
             </button>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {vencenHoy.length > 0 && (
         <div className="flex items-center gap-2 px-1 text-xs text-amber-700 dark:text-amber-300">
@@ -2739,12 +2711,12 @@ function PagosView({
       </motion.div>
 
       {/* Barra de Búsqueda, Filtros y Conmutador de Vista */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-surface-container-low p-1 rounded-xl">
           {[
             { id: "todos", label: `Todos (${pagos.length})` },
             { id: "este_mes", label: "Este mes" },
-            { id: "puntuales", label: "En fecha / Anticipados" },
+            { id: "puntuales", label: "Puntuales" },
             { id: "atrasados", label: "Con retraso" },
           ].map((f) => (
             <button
@@ -4400,20 +4372,50 @@ function MovimientosView({
   onVerNota: (titulo: string, subtitulo?: string, texto?: string | null) => void;
 }) {
   const [busqueda, setBusqueda] = useState("");
-  const [filtroTipo, setFiltroTipo] = useState<"todos" | "ingreso" | "gasto" | "cobro" | "transferencia" | "ajuste">("todos");
+  const [filtroTipo, setFiltroTipo] = useState<
+    "todos" | "ingreso" | "gasto" | "otros" | "cobro" | "transferencia" | "ajuste"
+  >("todos");
+  const [otrosMenuOpen, setOtrosMenuOpen] = useState(false);
+  const otrosMenuRef = useRef<HTMLDivElement>(null);
   const [pagina, setPagina] = useState(1);
   const [porPagina, setPorPagina] = useState(12);
   const [movimientoAEliminar, setMovimientoAEliminar] = useState<Movimiento | null>(null);
   const [isEliminando, setIsEliminando] = useState(false);
   const [mostrarAuditoria, setMostrarAuditoria] = useState(false);
-  const [viewMode, setViewMode] = useState<"feed" | "compact">(() => {
-    if (typeof window === "undefined") return "feed";
-    try {
-      return (localStorage.getItem("finpal_movimientos_view") as "feed" | "compact") || "feed";
-    } catch {
-      return "feed";
-    }
-  });
+  const [viewMode, setViewMode] = useState<"feed" | "compact">("feed");
+
+  useEffect(() => {
+    if (!otrosMenuOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (otrosMenuRef.current && !otrosMenuRef.current.contains(e.target as Node)) {
+        setOtrosMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOtrosMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [otrosMenuOpen]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = localStorage.getItem("finpal_movimientos_view");
+        if (saved === "feed" || saved === "compact") {
+          setViewMode(saved);
+        }
+      } catch {
+        // Ignorar si localStorage no está disponible
+      }
+    });
+  }, []);
 
   const handleConfirmEliminar = async () => {
     if (!movimientoAEliminar || !espacioId) return;
@@ -4436,6 +4438,7 @@ function MovimientosView({
     return movimientos.filter((m) => {
       if (filtroTipo === "ingreso" && m.tipo !== "ingreso") return false;
       if (filtroTipo === "gasto" && m.tipo !== "gasto") return false;
+      if (filtroTipo === "otros" && (m.tipo === "ingreso" || m.tipo === "gasto")) return false;
       if (filtroTipo === "cobro" && m.tipo !== "pago_prestamo" && m.tipo !== "entrega_prestamo") return false;
       if (filtroTipo === "transferencia" && !m.tipo.startsWith("transferencia")) return false;
       if (filtroTipo === "ajuste" && m.tipo !== "ajuste") return false;
@@ -4463,8 +4466,24 @@ function MovimientosView({
 
   const cambiarFiltro = (nuevoTipo: typeof filtroTipo) => {
     setFiltroTipo(nuevoTipo);
+    setOtrosMenuOpen(false);
     setPagina(1);
   };
+
+  const isOtrosActive =
+    filtroTipo === "otros" ||
+    filtroTipo === "cobro" ||
+    filtroTipo === "transferencia" ||
+    filtroTipo === "ajuste";
+
+  const otrosLabel =
+    filtroTipo === "cobro"
+      ? "Préstamos"
+      : filtroTipo === "transferencia"
+      ? "Transferencias"
+      : filtroTipo === "ajuste"
+      ? "Ajustes"
+      : "Otros";
 
   const cambiarBusqueda = (texto: string) => {
     setBusqueda(texto);
@@ -4483,18 +4502,27 @@ function MovimientosView({
           <h1 className="font-heading text-2xl font-extrabold text-on-surface">Movimientos</h1>
           <p className="text-xs text-on-surface-variant mt-0.5">Libro mayor de ingresos, gastos, cobros y transferencias entre cuentas.</p>
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setMostrarAuditoria(true)}
-            className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
+            className="flex-1 sm:flex-initial h-10 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             title="Ver historial de cobros revertidos y movimientos eliminados"
+            aria-label="Historial de eliminaciones"
           >
-            <History className="w-4 h-4 text-primary" />
-            <span>Historial de eliminaciones</span>
+            <History className="w-4 h-4 text-primary shrink-0" />
+            <span className="sm:hidden">Historial</span>
+            <span className="hidden sm:inline">Historial de eliminaciones</span>
           </button>
-          <button className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer transition-colors" onClick={openModal}>
-            <Plus className="w-4 h-4" /><span>Registrar movimiento</span>
+          <button
+            type="button"
+            className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+            onClick={openModal}
+            aria-label="Registrar movimiento"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span className="sm:hidden">Registrar</span>
+            <span className="hidden sm:inline">Registrar movimiento</span>
           </button>
         </div>
       </motion.div>
@@ -4507,15 +4535,15 @@ function MovimientosView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.26, delay: 0.04 }}
-        className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3"
+        className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3"
       >
-        {/* Pestañas de tipo */}
-        <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
+        {/* Pestañas de tipo: 4 pills + Otros ▾ en móvil/tablet; 6 pills directas en desktop */}
+        <div className="hidden lg:flex items-center gap-1 bg-surface-container-low p-1 rounded-xl">
           {[
             { id: "todos", label: "Todos" },
             { id: "ingreso", label: "Ingresos" },
             { id: "gasto", label: "Gastos" },
-            { id: "cobro", label: "Préstamos / Cobros" },
+            { id: "cobro", label: "Préstamos" },
             { id: "transferencia", label: "Transferencias" },
             { id: "ajuste", label: "Ajustes" },
           ].map((t) => (
@@ -4532,6 +4560,91 @@ function MovimientosView({
               {t.label}
             </button>
           ))}
+        </div>
+
+        <div className="flex lg:hidden items-center gap-1 bg-surface-container-low p-1 rounded-xl w-fit max-w-full">
+          {[
+            { id: "todos", label: "Todos" },
+            { id: "ingreso", label: "Ingresos" },
+            { id: "gasto", label: "Gastos" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => cambiarFiltro(t.id as typeof filtroTipo)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                filtroTipo === t.id
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+
+          {/* 4.º botón: popover flotante para Otros / Préstamos / Transferencias / Ajustes */}
+          <div ref={otrosMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setOtrosMenuOpen((v) => !v)}
+              aria-expanded={otrosMenuOpen}
+              aria-haspopup="menu"
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                isOtrosActive
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              <span>{otrosLabel}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                  otrosMenuOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {otrosMenuOpen && (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 sm:left-0 top-[calc(100%+6px)] w-48 bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xl z-40 p-1.5 space-y-0.5"
+                >
+                  {[
+                    { id: "otros" as const, label: "Todos en Otros", icon: Sliders },
+                    { id: "cobro" as const, label: "Préstamos", icon: HandCoins },
+                    { id: "transferencia" as const, label: "Transferencias", icon: ArrowLeftRight },
+                    { id: "ajuste" as const, label: "Ajustes", icon: Scale },
+                  ].map((opt) => {
+                    const IconComp = opt.icon;
+                    const selected = filtroTipo === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => cambiarFiltro(opt.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-primary/10 text-primary font-bold"
+                            : "text-on-surface hover:bg-surface-container-low font-medium"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <IconComp className={`w-3.5 h-3.5 shrink-0 ${selected ? "text-primary" : "text-on-surface-variant"}`} />
+                          <span className="truncate">{opt.label}</span>
+                        </span>
+                        {selected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         {/* Buscador + Conmutador */}
@@ -4563,12 +4676,14 @@ function MovimientosView({
                 setViewMode("feed");
                 try { localStorage.setItem("finpal_movimientos_view", "feed"); } catch {}
               }}
+              aria-pressed={viewMode === "feed"}
+              aria-label="Vista en cuadrícula"
+              title="Vista en cuadrícula"
               className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 viewMode === "feed"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Vista en feed visual de transacciones"
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
@@ -4578,12 +4693,14 @@ function MovimientosView({
                 setViewMode("compact");
                 try { localStorage.setItem("finpal_movimientos_view", "compact"); } catch {}
               }}
+              aria-pressed={viewMode === "compact"}
+              aria-label="Vista en lista"
+              title="Vista en lista"
               className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 viewMode === "compact"
                   ? "bg-surface-container-lowest text-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Vista en lista compacta"
             >
               <List className="w-4 h-4" />
             </button>
@@ -4603,9 +4720,9 @@ function MovimientosView({
           </p>
         </div>
       ) : viewMode === "feed" ? (
-        /* VISTA 1: Feed Visual de Transacciones */
-        <div className="space-y-2.5">
-          {paginados.map((m, i) => {
+        /* VISTA 1: Cuadrícula de Movimientos Tech Minimalista */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {paginados.map((m) => {
             const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
               || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
             const badge = getTipoMovimientoBadge(m.tipo, m.ajuste_sentido);
@@ -4614,178 +4731,117 @@ function MovimientosView({
               ? (m.cuentas_dinero[0] as unknown as { nombre?: string })?.nombre
               : (m.cuentas_dinero as unknown as { nombre?: string })?.nombre) ?? "—";
             const catNombre = rel(m.categorias)?.nombre;
+            const tituloPrincipal = catNombre || badge.label;
+            const notaLimpia = m.descripcion ? fixSpanishEncoding(m.descripcion).trim() : "";
+            const tieneNota = notaLimpia.length > 0;
             const isCobro = m.tipo === "pago_prestamo" || Boolean(m.pago_prestamo_id);
             const isManual = !m.prestamo_id && !m.pago_prestamo_id;
 
             return (
-              <motion.div
+              <div
                 key={m.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(i * 0.02, 0.2) }}
-                className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 shadow-2xs hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 group"
               >
-                {/* Lado izquierdo: Icono + Detalles */}
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs ${
-                    isPositive
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                  }`}>
-                    {isPositive ? (
-                      <ArrowDownLeft className="w-5 h-5" />
-                    ) : (
-                      <ArrowUpRight className="w-5 h-5" />
-                    )}
+                {/* Cabecera del Movimiento */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border shadow-2xs ${
+                      isPositive
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                        : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                    }`}>
+                      {isPositive ? (
+                        <ArrowDownLeft className="w-5 h-5" />
+                      ) : (
+                        <ArrowUpRight className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                        {tituloPrincipal}
+                      </h4>
+                      <p className="text-xs text-on-surface-variant truncate font-medium">
+                        {cuentaNombre}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                      <h4 className="font-bold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
-                        {m.descripcion ? fixSpanishEncoding(m.descripcion) : badge.label}
-                      </h4>
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badge.badgeClass}`}>
-                        <BadgeIcon className="w-2.5 h-2.5 shrink-0" />
-                        <span>{badge.label}</span>
-                      </span>
-                      {catNombre && (
-                        <span className="tech-pill">
-                          <Tag className="w-2.5 h-2.5 text-primary shrink-0" />
-                          <span>{catNombre}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-on-surface-variant flex-wrap pt-0.5">
-                      <span className="tech-pill">{cuentaNombre}</span>
-                      <span className="tech-pill font-mono">{formatDateEs(m.ocurrido_en)}</span>
-                      {m.descripcion && m.descripcion.length > 25 && (
-                        <button
-                          type="button"
-                          onClick={() => onVerNota("Detalle del movimiento", badge.label, m.descripcion)}
-                          className="tech-pill hover:border-primary/40 cursor-pointer text-primary"
-                        >
-                          Nota
-                        </button>
-                      )}
-                    </div>
+                  <div className="shrink-0">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badge.badgeClass}`}>
+                      <BadgeIcon className="w-2.5 h-2.5 shrink-0" />
+                      <span>{badge.label}</span>
+                    </span>
                   </div>
                 </div>
 
-                {/* Lado derecho: Monto + Acción */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-surface-container-low">
-                  <div className="text-right">
-                    <span className={`font-mono text-base sm:text-lg font-extrabold whitespace-nowrap block ${
+                {/* Monto Total y Mini-grilla 2×2 */}
+                <div className="space-y-3 py-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-on-surface-variant font-medium">
+                      {isPositive ? "Ingreso acreditado" : "Salida registrada"}
+                    </span>
+                    <span className={`font-heading text-xl font-extrabold tabular-nums whitespace-nowrap ${
                       isPositive ? "text-primary" : "text-rose-600 dark:text-rose-400"
                     }`}>
                       {isPositive ? "+" : "−"}{money(Number(m.monto))}
                     </span>
-                    <span className="text-[10px] text-on-surface-variant font-medium block">
-                      {isPositive ? "Ingreso acreditado" : "Salida registrada"}
-                    </span>
                   </div>
 
-                  {isCobro ? (
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Cuenta</span>
+                      <span className="font-medium text-on-surface block truncate">
+                        {cuentaNombre}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Fecha</span>
+                      <span className="font-medium text-on-surface tabular-nums block truncate">
+                        {formatDateEs(m.ocurrido_en)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Tipo</span>
+                      <span className="font-medium text-on-surface block truncate">
+                        {badge.label}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-outline">Categoría</span>
+                      <span className="font-medium text-on-surface block truncate">
+                        {catNombre ?? "Sin categoría"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Acciones Rápidas Minimalistas */}
+                <div className="pt-2.5 border-t border-surface-container-high/50 flex items-center justify-between gap-1.5 text-xs">
+                  {tieneNota ? (
                     <button
                       type="button"
-                      onClick={() => setMovimientoAEliminar(m)}
-                      className="p-2 rounded-xl text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer transition-colors"
-                      title="Deshacer y revertir cobro registrado por error"
+                      onClick={() =>
+                        onVerNota(
+                          "Nota del movimiento",
+                          `${tituloPrincipal} · ${formatDateEs(m.ocurrido_en)}`,
+                          notaLimpia,
+                        )
+                      }
+                      className="text-on-surface-variant hover:text-primary font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      title="Ver nota completa"
                     >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  ) : isManual ? (
-                    <button
-                      type="button"
-                      onClick={() => setMovimientoAEliminar(m)}
-                      className="p-2 rounded-xl text-on-surface-variant hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
-                      title="Eliminar este movimiento"
-                    >
-                      <Trash2 className="w-4 h-4" />
+                      <FileText className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>Ver nota</span>
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setMovimientoAEliminar(m)}
-                      className="p-2 rounded-xl text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
-                      title="Eliminar y revertir préstamo entregado"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
+                    <span className="text-[11px] text-outline">Sin nota</span>
                   )}
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      ) : (
-        /* VISTA 2: Lista Compacta Moderna */
-        <div className="space-y-2">
-          {paginados.map((m, i) => {
-            const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
-              || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
-            const badge = getTipoMovimientoBadge(m.tipo, m.ajuste_sentido);
-            const cuentaNombre = (Array.isArray(m.cuentas_dinero)
-              ? (m.cuentas_dinero[0] as unknown as { nombre?: string })?.nombre
-              : (m.cuentas_dinero as unknown as { nombre?: string })?.nombre) ?? "—";
-            const catNombre = rel(m.categorias)?.nombre;
-            const isCobro = m.tipo === "pago_prestamo" || Boolean(m.pago_prestamo_id);
-            const isManual = !m.prestamo_id && !m.pago_prestamo_id;
-
-            return (
-              <motion.div
-                key={m.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, delay: Math.min(i * 0.015, 0.15) }}
-                className="bg-surface-container-lowest border border-surface-container-high/70 rounded-xl p-3 sm:px-4 shadow-2xs hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-2.5 overflow-hidden"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${isPositive ? "bg-primary" : "bg-rose-500"}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-semibold text-xs sm:text-sm text-on-surface truncate block">
-                        {m.descripcion ? fixSpanishEncoding(m.descripcion) : badge.label}
-                      </span>
-                      {m.descripcion && m.descripcion.length > 35 && (
-                        <button
-                          type="button"
-                          onClick={() => onVerNota("Detalle del movimiento", badge.label, m.descripcion)}
-                          className="text-[11px] text-primary hover:underline font-semibold cursor-pointer shrink-0"
-                        >
-                          Ver más
-                        </button>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-on-surface-variant block">
-                      {formatDateEs(m.ocurrido_en)} · {cuentaNombre}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.badgeClass}`}>
-                    {badge.label}
-                  </span>
-                  {catNombre && (
-                    <span className="text-[10px] font-medium bg-surface-container text-on-surface-variant px-2 py-0.5 rounded-full border border-surface-container-high/60">
-                      {catNombre}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
-                  <span className={`font-mono text-xs sm:text-sm font-bold whitespace-nowrap ${
-                    isPositive ? "text-primary" : "text-rose-600 dark:text-rose-400"
-                  }`}>
-                    {isPositive ? "+" : "−"}{money(Number(m.monto))}
-                  </span>
 
                   {isCobro ? (
                     <button
                       type="button"
                       onClick={() => setMovimientoAEliminar(m)}
-                      className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer transition-colors"
+                      className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-surface-container transition-colors cursor-pointer"
                       title="Deshacer y revertir cobro registrado por error"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -4794,8 +4850,8 @@ function MovimientosView({
                     <button
                       type="button"
                       onClick={() => setMovimientoAEliminar(m)}
-                      className="p-1.5 rounded-lg text-on-surface-variant hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
-                      title="Eliminar movimiento"
+                      className="p-1 rounded-lg text-on-surface-variant hover:text-rose-600 hover:bg-surface-container transition-colors cursor-pointer"
+                      title="Eliminar este movimiento"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -4803,14 +4859,152 @@ function MovimientosView({
                     <button
                       type="button"
                       onClick={() => setMovimientoAEliminar(m)}
-                      className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                      className="p-1 rounded-lg text-on-surface-variant hover:text-rose-600 hover:bg-surface-container transition-colors cursor-pointer"
                       title="Eliminar y revertir préstamo entregado"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
-              </motion.div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* VISTA 2: Lista Compacta Tech (alineada con Cobros) */
+        <div className="space-y-2.5">
+          {paginados.map((m) => {
+            const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
+              || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
+            const badge = getTipoMovimientoBadge(m.tipo, m.ajuste_sentido);
+            const BadgeIcon = badge.Icon;
+            const cuentaNombre = (Array.isArray(m.cuentas_dinero)
+              ? (m.cuentas_dinero[0] as unknown as { nombre?: string })?.nombre
+              : (m.cuentas_dinero as unknown as { nombre?: string })?.nombre) ?? "—";
+            const catNombre = rel(m.categorias)?.nombre;
+            const tituloPrincipal = catNombre || badge.label;
+            const notaLimpia = m.descripcion ? fixSpanishEncoding(m.descripcion).trim() : "";
+            const tieneNota = notaLimpia.length > 0;
+            const isCobro = m.tipo === "pago_prestamo" || Boolean(m.pago_prestamo_id);
+            const isManual = !m.prestamo_id && !m.pago_prestamo_id;
+
+            return (
+              <div
+                key={m.id}
+                className="bg-surface-container-lowest border border-surface-container-high/80 rounded-xl p-3 sm:px-4 sm:py-3 shadow-2xs hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
+              >
+                {/* Izquierda: icono + título corto + fecha/cuenta */}
+                <div className="flex items-center gap-3 min-w-[200px]">
+                  <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 border shadow-2xs ${
+                    isPositive
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                  }`}>
+                    {isPositive ? (
+                      <ArrowDownLeft className="w-4 h-4" />
+                    ) : (
+                      <ArrowUpRight className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm text-on-surface truncate">
+                      {tituloPrincipal}
+                    </h4>
+                    <div className="flex items-center gap-1.5 text-[11px] text-on-surface-variant font-mono">
+                      <span>{formatDateEs(m.ocurrido_en)}</span>
+                      <span>·</span>
+                      <span className="truncate font-sans">{cuentaNombre}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Centro: badge de tipo + pill opcional para nota */}
+                <div className="flex flex-wrap items-center gap-1.5 flex-1 md:justify-center">
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badge.badgeClass}`}>
+                    <BadgeIcon className="w-2.5 h-2.5 shrink-0" />
+                    <span>{badge.label}</span>
+                  </span>
+                  {tieneNota && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onVerNota(
+                          "Nota del movimiento",
+                          `${tituloPrincipal} · ${formatDateEs(m.ocurrido_en)}`,
+                          notaLimpia,
+                        )
+                      }
+                      className="tech-pill hover:border-primary/40 cursor-pointer text-primary inline-flex items-center gap-1"
+                      title="Ver nota completa"
+                    >
+                      <FileText className="w-2.5 h-2.5 shrink-0" />
+                      <span>Ver nota</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Derecha: monto y acciones */}
+                <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
+                  <div className="text-left md:text-right">
+                    <span className={`font-mono text-sm font-bold whitespace-nowrap block ${
+                      isPositive ? "text-primary" : "text-rose-600 dark:text-rose-400"
+                    }`}>
+                      {isPositive ? "+" : "−"}{money(Number(m.monto))}
+                    </span>
+                    <span className="text-[10px] text-on-surface-variant uppercase tracking-wider block">
+                      {isPositive ? "Ingreso" : "Salida"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {tieneNota && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onVerNota(
+                            "Nota del movimiento",
+                            `${tituloPrincipal} · ${formatDateEs(m.ocurrido_en)}`,
+                            notaLimpia,
+                          )
+                        }
+                        className="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors cursor-pointer"
+                        title="Ver nota del movimiento"
+                      >
+                        <FileText className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    {isCobro ? (
+                      <button
+                        type="button"
+                        onClick={() => setMovimientoAEliminar(m)}
+                        className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-surface-container cursor-pointer transition-colors"
+                        title="Deshacer y revertir cobro registrado por error"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    ) : isManual ? (
+                      <button
+                        type="button"
+                        onClick={() => setMovimientoAEliminar(m)}
+                        className="p-1.5 rounded-lg text-on-surface-variant hover:text-rose-600 hover:bg-surface-container cursor-pointer transition-colors"
+                        title="Eliminar movimiento"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setMovimientoAEliminar(m)}
+                        className="p-1.5 rounded-lg text-on-surface-variant hover:text-rose-600 hover:bg-surface-container cursor-pointer transition-colors"
+                        title="Eliminar y revertir préstamo entregado"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
