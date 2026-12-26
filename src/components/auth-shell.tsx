@@ -125,7 +125,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           />
 
           {/* Barra superior alineada exactamente con la columna izquierda (h-16) */}
-          <header className="w-full h-16 px-4 sm:px-8 flex items-center justify-between relative z-20 shrink-0">
+          <header className="w-full h-16 px-4 sm:px-8 flex items-center justify-between lg:justify-end relative z-20 shrink-0">
             {/* Móvil: botón volver */}
             <div className="flex items-center lg:hidden">
               <Link
@@ -136,49 +136,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
                 <span>Inicio</span>
               </Link>
             </div>
-
-            {/* Desktop: selector rápido con píldora deslizante y prefetch */}
-            <nav
-              aria-label="Cambiar entre inicio de sesión y registro"
-              className="hidden lg:inline-flex items-center h-9 gap-1 rounded-xl bg-surface-container-low p-1 border border-surface-container-high/60 text-xs font-semibold"
-            >
-              <Link
-                href="/iniciar-sesion"
-                prefetch={true}
-                className={`relative h-7 px-3.5 rounded-lg inline-flex items-center justify-center transition-colors z-10 ${
-                  !isRegister
-                    ? "text-primary font-bold"
-                    : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {!isRegister && (
-                  <motion.span
-                    layoutId="authModePill"
-                    className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-2xs -z-10"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  />
-                )}
-                Iniciar sesión
-              </Link>
-              <Link
-                href="/registrarse"
-                prefetch={true}
-                className={`relative h-7 px-3.5 rounded-lg inline-flex items-center justify-center transition-colors z-10 ${
-                  isRegister
-                    ? "text-primary font-bold"
-                    : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {isRegister && (
-                  <motion.span
-                    layoutId="authModePill"
-                    className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-2xs -z-10"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  />
-                )}
-                Crear cuenta
-              </Link>
-            </nav>
 
             <div className="flex items-center gap-2 shrink-0">
               <ThemeToggle className="w-9 h-9 flex items-center justify-center" />

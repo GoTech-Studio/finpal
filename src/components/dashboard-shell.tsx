@@ -155,6 +155,7 @@ export function DashboardShell({
   const workspaceDropdownDesktopRef = useRef<HTMLDivElement>(null);
   const alertsDropdownRef = useRef<HTMLDivElement>(null);
   const accountDropdownRef = useRef<HTMLDivElement>(null);
+  const sheetTouchStartYRef = useRef<number | null>(null);
 
   // Sincronizar moneda y tipo de espacio activo desde la lista de espacios disponibles
   useEffect(() => {
@@ -236,7 +237,8 @@ export function DashboardShell({
 
   // Cerrar selector de espacios, alertas, cuenta o sheets si se hace clic fuera o se presiona Escape
   useEffect(() => {
-    if (!showWorkspaceDropdown && !showAlertsDropdown && !showAccountDropdown && !mobileNavOpen && !mobileQuickActionOpen) {
+    const hasDropdownOpen = showWorkspaceDropdown || showAlertsDropdown || showAccountDropdown;
+    if (!hasDropdownOpen && !mobileNavOpen && !mobileQuickActionOpen) {
       return;
     }
 
@@ -276,13 +278,17 @@ export function DashboardShell({
       }
     };
 
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("touchstart", handleClickOutside);
+    if (hasDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside, { passive: true });
+    }
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
+      if (hasDropdownOpen) {
+        document.removeEventListener("mousedown", handleClickOutside);
+        document.removeEventListener("touchstart", handleClickOutside);
+      }
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [showWorkspaceDropdown, showAlertsDropdown, showAccountDropdown, mobileNavOpen, mobileQuickActionOpen]);
@@ -509,33 +515,41 @@ export function DashboardShell({
       {/* Telón de fondo y Bottom Sheet para "Más" en móvil */}
       <AnimatePresence>
         {mobileNavOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 md:hidden"
-              onClick={() => setMobileNavOpen(false)}
-              aria-hidden="true"
-            />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Más secciones"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 32, stiffness: 360, mass: 0.85 }}
-              drag="y"
-              dragConstraints={{ top: 0 }}
-              dragElastic={{ top: 0.05, bottom: 0.35 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 80 || info.velocity.y > 300) {
+          <motion.div
+            key="mobile-more-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="fixed inset-0 bg-black/50 z-[45] md:hidden"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        {mobileNavOpen && (
+          <motion.div
+            key="mobile-more-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Más secciones"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+            className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-surface-container-lowest border-t border-surface-container-high/80 rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.18)] px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto overscroll-contain will-change-transform"
+          >
+            {/* Handle y encabezado con cierre táctil ligero hacia abajo */}
+            <div
+              onTouchStart={(e) => {
+                sheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startY = sheetTouchStartYRef.current;
+                sheetTouchStartYRef.current = null;
+                if (startY !== null && (e.changedTouches[0]?.clientY ?? 0) - startY > 60) {
                   setMobileNavOpen(false);
                 }
               }}
-              className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-surface-container-lowest/98 backdrop-blur-xl border-t border-surface-container-high/80 rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.18)] px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto touch-pan-y"
             >
               {/* Handle de arrastre */}
               <div className="flex justify-center pb-2.5">
@@ -561,89 +575,88 @@ export function DashboardShell({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+            </div>
 
-              {/* Cuadrícula de módulos que no están en el dock */}
-              {moreNavItems.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 py-3.5">
-                  {moreNavItems.map((item) => {
-                    const IconComp = item.icon;
-                    const isActive = activePath === item.path;
-                    const showLateBadge = item.key === "prestamos" && totals.lateCount > 0;
+            {/* Cuadrícula de módulos que no están en el dock */}
+            {moreNavItems.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 py-3.5">
+                {moreNavItems.map((item) => {
+                  const IconComp = item.icon;
+                  const isActive = activePath === item.path;
+                  const showLateBadge = item.key === "prestamos" && totals.lateCount > 0;
 
-                    return (
-                      <Link
-                        key={item.key}
-                        href={item.path}
-                        prefetch={true}
-                        onClick={() => {
-                          setShowWorkspaceDropdown(false);
-                          setMobileNavOpen(false);
-                          navigateTo(item.path);
-                        }}
-                        className={`relative flex items-center gap-3 p-3 rounded-2xl border transition-all active:scale-[0.97] cursor-pointer ${
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.path}
+                      onClick={() => {
+                        setShowWorkspaceDropdown(false);
+                        setMobileNavOpen(false);
+                        navigateTo(item.path);
+                      }}
+                      className={`relative flex items-center gap-3 p-3 rounded-2xl border transition-all active:scale-[0.97] cursor-pointer ${
+                        isActive
+                          ? "bg-primary/12 border-primary/35 text-primary shadow-2xs"
+                          : "bg-surface-container-low/70 border-surface-container-high/50 text-on-surface hover:bg-surface-container"
+                      }`}
+                    >
+                      <div
+                        className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                           isActive
-                            ? "bg-primary/12 border-primary/35 text-primary shadow-2xs"
-                            : "bg-surface-container-low/70 border-surface-container-high/50 text-on-surface hover:bg-surface-container"
+                            ? "bg-primary text-on-primary shadow-xs"
+                            : "bg-surface-container-lowest text-on-surface-variant border border-surface-container-high/60"
                         }`}
                       >
-                        <div
-                          className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        <IconComp className="w-4.5 h-4.5" />
+                      </div>
+                      <span className={`text-xs truncate ${isActive ? "font-bold" : "font-semibold"}`}>
+                        {item.label}
+                      </span>
+                      {showLateBadge && (
+                        <span
+                          className={`absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ${
                             isActive
-                              ? "bg-primary text-on-primary shadow-xs"
-                              : "bg-surface-container-lowest text-on-surface-variant border border-surface-container-high/60"
+                              ? "bg-primary text-on-primary"
+                              : "bg-error-container text-on-error-container"
                           }`}
                         >
-                          <IconComp className="w-4.5 h-4.5" />
-                        </div>
-                        <span className={`text-xs truncate ${isActive ? "font-bold" : "font-semibold"}`}>
-                          {item.label}
+                          {totals.lateCount > 9 ? "9+" : totals.lateCount}
                         </span>
-                        {showLateBadge && (
-                          <span
-                            className={`absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ${
-                              isActive
-                                ? "bg-primary text-on-primary"
-                                : "bg-error-container text-on-error-container"
-                            }`}
-                          >
-                            {totals.lateCount > 9 ? "9+" : totals.lateCount}
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Fila inferior de utilidades */}
-              <div className="pt-3 border-t border-surface-container-low grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    setShowImportModal(true);
-                  }}
-                  className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-                  <span className="truncate">Importar Excel</span>
-                </button>
-
-                <Link
-                  href="/espacios"
-                  prefetch={true}
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    setShowWorkspaceDropdown(false);
-                  }}
-                  className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
-                >
-                  <FolderOpen className="w-4 h-4 text-primary shrink-0" />
-                  <span className="truncate">Espacios</span>
-                </Link>
+                      )}
+                    </Link>
+                  );
+                })}
               </div>
-            </motion.div>
-          </>
+            )}
+
+            {/* Fila inferior de utilidades */}
+            <div className="pt-3 border-t border-surface-container-low grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  setShowImportModal(true);
+                }}
+                className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+                <span className="truncate">Importar Excel</span>
+              </button>
+
+              <Link
+                href="/espacios"
+                prefetch={false}
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  setShowWorkspaceDropdown(false);
+                }}
+                className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
+              >
+                <FolderOpen className="w-4 h-4 text-primary shrink-0" />
+                <span className="truncate">Espacios</span>
+              </Link>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
