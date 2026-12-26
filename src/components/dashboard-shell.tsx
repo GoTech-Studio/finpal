@@ -139,6 +139,7 @@ export function DashboardShell({
 
   const [showWorkspaceDropdown, setShowWorkspaceDropdown] = useState(false);
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
+  const [showAccountDropdown, setShowAccountDropdown] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileQuickActionOpen, setMobileQuickActionOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
@@ -152,8 +153,8 @@ export function DashboardShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const workspaceDropdownDesktopRef = useRef<HTMLDivElement>(null);
-  const workspaceDropdownMobileRef = useRef<HTMLDivElement>(null);
   const alertsDropdownRef = useRef<HTMLDivElement>(null);
+  const accountDropdownRef = useRef<HTMLDivElement>(null);
 
   // Sincronizar moneda y tipo de espacio activo desde la lista de espacios disponibles
   useEffect(() => {
@@ -233,9 +234,11 @@ export function DashboardShell({
     });
   }, []);
 
-  // Cerrar selector de espacios o alertas si se hace clic fuera o se presiona Escape
+  // Cerrar selector de espacios, alertas, cuenta o sheets si se hace clic fuera o se presiona Escape
   useEffect(() => {
-    if (!showWorkspaceDropdown && !showAlertsDropdown) return;
+    if (!showWorkspaceDropdown && !showAlertsDropdown && !showAccountDropdown && !mobileNavOpen && !mobileQuickActionOpen) {
+      return;
+    }
 
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
@@ -243,8 +246,7 @@ export function DashboardShell({
 
       if (showWorkspaceDropdown) {
         const isInsideDesktop = workspaceDropdownDesktopRef.current?.contains(target);
-        const isInsideMobile = workspaceDropdownMobileRef.current?.contains(target);
-        if (!isInsideDesktop && !isInsideMobile) {
+        if (!isInsideDesktop) {
           setShowWorkspaceDropdown(false);
         }
       }
@@ -255,12 +257,22 @@ export function DashboardShell({
           setShowAlertsDropdown(false);
         }
       }
+
+      if (showAccountDropdown) {
+        const isInsideAccount = accountDropdownRef.current?.contains(target);
+        if (!isInsideAccount) {
+          setShowAccountDropdown(false);
+        }
+      }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setShowWorkspaceDropdown(false);
         setShowAlertsDropdown(false);
+        setShowAccountDropdown(false);
+        setMobileNavOpen(false);
+        setMobileQuickActionOpen(false);
       }
     };
 
@@ -273,7 +285,7 @@ export function DashboardShell({
       document.removeEventListener("touchstart", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showWorkspaceDropdown, showAlertsDropdown]);
+  }, [showWorkspaceDropdown, showAlertsDropdown, showAccountDropdown, mobileNavOpen, mobileQuickActionOpen]);
 
   const handleSwitchWorkspace = (
     id: string,
@@ -283,6 +295,7 @@ export function DashboardShell({
     tipo?: TipoEspacio,
   ) => {
     setShowWorkspaceDropdown(false);
+    setShowAccountDropdown(false);
     setMobileNavOpen(false);
     if (id === espacioId) return;
     setEspacio(id, nombre, zona, moneda, tipo);
@@ -349,7 +362,7 @@ export function DashboardShell({
     setShowDiscardConfirm(false);
   };
 
-  // Cerrar menú móvil, dropdown de espacios y sincronizar ruta optimista automáticamente al navegar
+  // Cerrar menú móvil, dropdowns y sincronizar ruta optimista automáticamente al navegar
   const [prevPath, setPrevPath] = useState(pathname);
   if (prevPath !== pathname) {
     setPrevPath(pathname);
@@ -358,18 +371,94 @@ export function DashboardShell({
     setOptimisticPath(null);
     setShowWorkspaceDropdown(false);
     setShowAlertsDropdown(false);
+    setShowAccountDropdown(false);
   }
 
   const isRouteLoading = optimisticPath !== null && pathname !== optimisticPath;
   const activePath = isRouteLoading ? optimisticPath : pathname;
   const avatarLetters = userEmail ? userEmail.slice(0, 2).toUpperCase() : "FP";
+
+  const navigateTo = useCallback(
+    (path: string) => {
+      if (path === pathname) return;
+      startTransition(() => {
+        setOptimisticPath(path);
+      });
+    },
+    [pathname],
+  );
+
+  // Slots contextuales del dock inferior móvil (Inicio · slot2 · + · slot4 · Más)
+  const { dockSlot2, dockSlot4, moreNavItems } = useMemo(() => {
+    const slot2Key = tipoEspacio === "personal" ? "movimientos" : "prestamos";
+    const slot4Key =
+      tipoEspacio === "personal" ? "cuentas" : tipoEspacio === "prestamos" ? "pagos" : "movimientos";
+
+    const s2 = navItems.find((n) => n.key === slot2Key)!;
+    const s4 = navItems.find((n) => n.key === slot4Key)!;
+    const dockPaths = new Set<string>(["/inicio", s2.path, s4.path]);
+
+    return {
+      dockSlot2: s2,
+      dockSlot4: s4,
+      moreNavItems: visibleNavItems.filter((item) => !dockPaths.has(item.path)),
+    };
+  }, [tipoEspacio, visibleNavItems]);
+
   const isMoreActive = useMemo(() => {
-    const morePaths =
+    return moreNavItems.some((item) => item.path === activePath) || activePath === "/espacios";
+  }, [moreNavItems, activePath]);
+
+  const hasLateInMore = useMemo(() => {
+    return totals.lateCount > 0 && moreNavItems.some((item) => item.key === "prestamos");
+  }, [totals.lateCount, moreNavItems]);
+
+  const mobileQuickActions = useMemo(() => {
+    const actions = {
+      loan: {
+        key: "loan" as const,
+        title: "Prestar dinero",
+        description: "Anota a quién le prestas y cuánto",
+        icon: HandCoins,
+        iconClass: "bg-primary/10 text-primary",
+      },
+      payment: {
+        key: "payment" as const,
+        title: "Anotar cobro",
+        description: "Anota el dinero que te están pagando",
+        icon: ReceiptText,
+        iconClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      },
+      movement: {
+        key: "movement" as const,
+        title: "Registrar movimiento",
+        description: "Ingreso, gasto o transferencia entre cuentas",
+        icon: ArrowLeftRight,
+        iconClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+      },
+      contact: {
+        key: "contact" as const,
+        title: "Nuevo contacto",
+        description: "Añadir deudor o cliente al directorio",
+        icon: UsersRound,
+        iconClass: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+      },
+      account: {
+        key: "account" as const,
+        title: "Nueva cuenta de dinero",
+        description: "Efectivo, banco o billetera digital",
+        icon: WalletCards,
+        iconClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      },
+    };
+
+    const order: (keyof typeof actions)[] =
       tipoEspacio === "personal"
-        ? ["/contactos", "/pagos", "/prestamos", "/reportes", "/configuracion", "/espacios"]
-        : ["/contactos", "/pagos", "/cuentas", "/reportes", "/configuracion", "/espacios"];
-    return morePaths.includes(activePath || "");
-  }, [activePath, tipoEspacio]);
+        ? ["movement", "account", "contact", "loan", "payment"]
+        : ["loan", "payment", "movement", "contact", "account"];
+
+    return order.map((k) => actions[k]);
+  }, [tipoEspacio]);
 
   const isCustomAccent = preferencias.colorAcento && preferencias.colorAcento !== "verde";
   const customAccent =
@@ -411,227 +500,152 @@ export function DashboardShell({
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-surface text-on-surface antialiased flex selection:bg-primary-fixed selection:text-on-primary-fixed">
       {/* Barra de progreso de carga superior */}
-      {(isPending || optimisticPath !== null) && (
+      {(isPending || isRouteLoading) && (
         <div className="fixed top-0 left-0 right-0 h-[2.5px] z-50 overflow-hidden bg-primary/20">
           <div className="h-full bg-primary animate-pulse w-full shadow-[0_0_8px_var(--color-primary)]" />
         </div>
       )}
 
-      {/* Telón de fondo para menú móvil */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 md:hidden animate-fade-in"
-          onClick={() => setMobileNavOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Mobile Sidebar Drawer */}
-      <aside
-        className={`fixed left-0 top-0 h-full w-72 max-w-[85vw] bg-surface-container-lowest border-r border-surface-container-high/60 z-50 flex flex-col justify-between shadow-2xl transition-transform duration-200 ease-in-out md:hidden ${
-          mobileNavOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
-        }`}
-        aria-label="Menú de navegación móvil"
-      >
-        <div className="flex flex-col">
-          {/* Brand & Close Button */}
-          <div className="h-16 px-4 flex items-center justify-between border-b border-surface-container-low">
-            <Link
-              href="/inicio"
-              prefetch={true}
-              onClick={() => {
-                setShowWorkspaceDropdown(false);
-                setOptimisticPath("/inicio");
-                setMobileNavOpen(false);
-              }}
-              className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
-            >
-              <FinPalLogo size={38} className="w-10 h-10" colorAcento={preferencias.colorAcento} priority />
-              <div className="flex items-baseline tracking-tight font-heading text-xl">
-                <span className="font-extrabold text-on-surface">Fin</span>
-                <span className="font-extrabold text-primary">Pal</span>
-              </div>
-            </Link>
-            <button
-              type="button"
+      {/* Telón de fondo y Bottom Sheet para "Más" en móvil */}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 md:hidden"
               onClick={() => setMobileNavOpen(false)}
-              className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-              aria-label="Cerrar menú"
+              aria-hidden="true"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Más secciones"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 32, stiffness: 360, mass: 0.85 }}
+              drag="y"
+              dragConstraints={{ top: 0 }}
+              dragElastic={{ top: 0.05, bottom: 0.35 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 80 || info.velocity.y > 300) {
+                  setMobileNavOpen(false);
+                }
+              }}
+              className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-surface-container-lowest/98 backdrop-blur-xl border-t border-surface-container-high/80 rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.18)] px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto touch-pan-y"
             >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Selector de Espacio de Trabajo */}
-          <div ref={workspaceDropdownMobileRef} className="px-4 py-3 relative">
-            <button
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors border border-surface-container-high/40 text-xs font-semibold cursor-pointer"
-              type="button"
-              onClick={() => setShowWorkspaceDropdown((v) => !v)}
-              aria-expanded={showWorkspaceDropdown}
-              aria-haspopup="true"
-              aria-label="Seleccionar espacio de trabajo"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <FolderOpen className="w-4 h-4 text-primary shrink-0" />
-                <span className="truncate">{espacioNombre || "Cargando..."}</span>
+              {/* Handle de arrastre */}
+              <div className="flex justify-center pb-2.5">
+                <span className="w-10 h-1 rounded-full bg-outline-variant/60" aria-hidden="true" />
               </div>
-              <ChevronDown
-                className={`w-4 h-4 text-on-surface-variant shrink-0 transition-transform duration-200 ${
-                  showWorkspaceDropdown ? "rotate-180 text-primary" : ""
-                }`}
-              />
-            </button>
 
-            <AnimatePresence>
-              {showWorkspaceDropdown && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute left-4 right-4 top-[3.25rem] bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xl z-50 p-1.5 space-y-1 backdrop-blur-md"
+              {/* Encabezado */}
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-surface-container-low">
+                <div className="min-w-0">
+                  <h2 className="font-heading text-sm font-extrabold text-on-surface leading-tight">
+                    Más secciones
+                  </h2>
+                  <p className="text-[11px] text-on-surface-variant truncate">
+                    {espacioNombre || "Espacio activo"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
+                  aria-label="Cerrar más secciones"
                 >
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center justify-between">
-                    <span>Espacios de trabajo</span>
-                    <span className="text-[10px] text-primary font-medium">FinPal</span>
-                  </div>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-                  {espaciosDisponibles && espaciosDisponibles.length > 0 && (
-                    <div className="max-h-48 overflow-y-auto space-y-0.5">
-                      {espaciosDisponibles.map((esp) => {
-                        const isSelected = esp.id === espacioId;
-                        return (
-                          <button
-                            key={esp.id}
-                            type="button"
-                            onClick={() =>
-                              handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda, esp.tipo_espacio)
-                            }
-                            className={`w-full text-left px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
-                              isSelected
-                                ? "bg-primary/10 text-primary font-bold"
-                                : "text-on-surface hover:bg-surface-container-low"
+              {/* Cuadrícula de módulos que no están en el dock */}
+              {moreNavItems.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 py-3.5">
+                  {moreNavItems.map((item) => {
+                    const IconComp = item.icon;
+                    const isActive = activePath === item.path;
+                    const showLateBadge = item.key === "prestamos" && totals.lateCount > 0;
+
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.path}
+                        prefetch={true}
+                        onClick={() => {
+                          setShowWorkspaceDropdown(false);
+                          setMobileNavOpen(false);
+                          navigateTo(item.path);
+                        }}
+                        className={`relative flex items-center gap-3 p-3 rounded-2xl border transition-all active:scale-[0.97] cursor-pointer ${
+                          isActive
+                            ? "bg-primary/12 border-primary/35 text-primary shadow-2xs"
+                            : "bg-surface-container-low/70 border-surface-container-high/50 text-on-surface hover:bg-surface-container"
+                        }`}
+                      >
+                        <div
+                          className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            isActive
+                              ? "bg-primary text-on-primary shadow-xs"
+                              : "bg-surface-container-lowest text-on-surface-variant border border-surface-container-high/60"
+                          }`}
+                        >
+                          <IconComp className="w-4.5 h-4.5" />
+                        </div>
+                        <span className={`text-xs truncate ${isActive ? "font-bold" : "font-semibold"}`}>
+                          {item.label}
+                        </span>
+                        {showLateBadge && (
+                          <span
+                            className={`absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ${
+                              isActive
+                                ? "bg-primary text-on-primary"
+                                : "bg-error-container text-on-error-container"
                             }`}
                           >
-                            <div className="flex items-center gap-2 truncate">
-                              <FolderOpen
-                                className={`w-3.5 h-3.5 shrink-0 ${
-                                  isSelected ? "text-primary" : "text-on-surface-variant"
-                                }`}
-                              />
-                              <span className="truncate">{esp.nombre}</span>
-                            </div>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0 ml-1" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className="pt-1 border-t border-surface-container-low">
-                    <Link
-                      href="/espacios"
-                      prefetch={true}
-                      onClick={() => {
-                        setShowWorkspaceDropdown(false);
-                        setMobileNavOpen(false);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-xl flex items-center gap-1.5 transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Gestionar todos los espacios</span>
-                    </Link>
-                  </div>
-                </motion.div>
+                            {totals.lateCount > 9 ? "9+" : totals.lateCount}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
               )}
-            </AnimatePresence>
-          </div>
 
-          {/* Navegación móvil */}
-          <nav className="flex flex-col gap-0.5 px-3 mt-1 overflow-y-auto max-h-[calc(100vh-14rem)]">
-            {visibleNavItems.map((item) => {
-              const IconComp = item.icon;
-              const isActive = activePath === item.path;
+              {/* Fila inferior de utilidades */}
+              <div className="pt-3 border-t border-surface-container-low grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setShowImportModal(true);
+                  }}
+                  className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">Importar Excel</span>
+                </button>
 
-              return (
                 <Link
-                  key={item.key}
-                  href={item.path}
+                  href="/espacios"
                   prefetch={true}
                   onClick={() => {
-                    setShowWorkspaceDropdown(false);
                     setMobileNavOpen(false);
-                    startTransition(() => {
-                      setOptimisticPath(item.path);
-                    });
+                    setShowWorkspaceDropdown(false);
                   }}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-xs font-semibold cursor-pointer active:scale-[0.98] ${
-                    isActive
-                      ? "bg-primary text-on-primary shadow-xs"
-                      : "text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface"
-                  }`}
+                  className="flex items-center justify-center gap-2 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer active:scale-[0.98]"
                 >
-                  <IconComp className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                  {item.key === "prestamos" && totals.lateCount > 0 && (
-                    <span
-                      className={`ml-auto text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
-                        isActive
-                          ? "bg-surface-container-lowest text-primary"
-                          : "bg-error-container text-on-error-container"
-                      }`}
-                    >
-                      {totals.lateCount}
-                    </span>
-                  )}
+                  <FolderOpen className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">Espacios</span>
                 </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Acciones secundarias y Cerrar Sesión Móvil */}
-        <div className="p-3 border-t border-surface-container-low space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileNavOpen(false);
-              setShowImportModal(true);
-            }}
-            className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-surface-container text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-            <span>Importar Excel / CSV</span>
-          </button>
-
-          <form
-            action={signOut}
-            onSubmit={() => {
-              setIsLoggingOut(true);
-              clearSessionAccent();
-            }}
-          >
-            <button
-              type="submit"
-              disabled={isLoggingOut}
-              className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl bg-surface-container-low/80 hover:bg-error-container/40 hover:text-error text-on-surface transition-colors border border-surface-container-high/60 text-xs font-semibold cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
-            >
-              {isLoggingOut ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-error" />
-                  <span className="font-semibold text-error">Cerrando sesión...</span>
-                </>
-              ) : (
-                <>
-                  <LogOut className="w-4 h-4" />
-                  <span>Cerrar sesión</span>
-                </>
-              )}
-            </button>
-          </form>
-        </div>
-      </aside>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Sidebar Desktop Fija y Persistente con Modo Minimizado (Solo Íconos) */}
       <aside
@@ -673,7 +687,7 @@ export function DashboardShell({
                   prefetch={true}
                   onClick={() => {
                     setShowWorkspaceDropdown(false);
-                    setOptimisticPath("/inicio");
+                    navigateTo("/inicio");
                   }}
                   className="flex items-center gap-2.5 hover:opacity-90 transition-opacity min-w-0"
                   title="FinPal - Ir a Inicio"
@@ -817,9 +831,7 @@ export function DashboardShell({
                     title={item.label}
                     onClick={() => {
                       setShowWorkspaceDropdown(false);
-                      startTransition(() => {
-                        setOptimisticPath(item.path);
-                      });
+                      navigateTo(item.path);
                     }}
                     className={`relative w-10 h-10 mx-auto flex items-center justify-center rounded-xl transition-all text-xs font-semibold cursor-pointer active:scale-[0.95] group ${
                       isActive
@@ -848,9 +860,7 @@ export function DashboardShell({
                   prefetch={true}
                   onClick={() => {
                     setShowWorkspaceDropdown(false);
-                    startTransition(() => {
-                      setOptimisticPath(item.path);
-                    });
+                    navigateTo(item.path);
                   }}
                   className={`relative flex items-center gap-3 h-9 px-3 rounded-xl transition-all text-[13px] cursor-pointer active:scale-[0.98] ${
                     isActive
@@ -946,57 +956,63 @@ export function DashboardShell({
         <header
           className={`fixed top-0 left-0 ${
             sidebarCollapsed ? "md:left-[4.5rem]" : "md:left-60"
-          } right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)] border-b border-surface-container-high/60 z-30 flex items-center justify-between px-3 sm:px-8 max-w-full ${
+          } right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)] border-b border-surface-container-high/60 z-30 flex items-center justify-between gap-2 md:grid md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:gap-4 px-3 sm:px-6 lg:px-8 max-w-full ${
             isSidebarTransitioning ? "transition-[left] duration-300 ease-in-out" : ""
           }`}
         >
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {/* Logo en versión móvil */}
-            <div className="flex items-center gap-2 md:hidden min-w-0">
-              <FinPalLogo size={32} className="w-8 h-8 shrink-0" colorAcento={preferencias.colorAcento} priority />
-              <span className="font-heading font-extrabold text-base tracking-tight text-on-surface truncate">
-                Fin<span className="text-primary">Pal</span>
-              </span>
-            </div>
+          {/* Espaciador izquierdo en desktop para centrar el buscador */}
+          <div className="hidden md:block" aria-hidden="true" />
 
-            {/* Fecha en versión desktop / tablet */}
-            <div
-              suppressHydrationWarning
-              className="hidden lg:flex items-center gap-2 h-9 text-xs font-semibold text-on-surface-variant bg-surface-container-low/70 px-3 rounded-xl border border-surface-container-high/60"
+          {/* Zona principal: logo móvil + barra de búsqueda (centrada en desktop) */}
+          <div className="flex items-center gap-2 flex-1 min-w-0 md:flex-none md:w-full">
+            <Link
+              href="/inicio"
+              prefetch={true}
+              onClick={() => {
+                setShowWorkspaceDropdown(false);
+                setShowAccountDropdown(false);
+                setShowAlertsDropdown(false);
+                setMobileNavOpen(false);
+                setMobileQuickActionOpen(false);
+                navigateTo("/inicio");
+              }}
+              className="md:hidden w-9 h-9 inline-flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity"
+              aria-label="FinPal - Ir a Inicio"
             >
-              <Calendar className="w-4 h-4 text-primary" />
-              <span className="capitalize" suppressHydrationWarning>
-                {new Date().toLocaleDateString("es-BO", {
-                  weekday: "short",
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
-            </div>
-          </div>
+              <FinPalLogo size={32} className="w-8 h-8 shrink-0" colorAcento={preferencias.colorAcento} priority />
+            </Link>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Buscador rápido (Ctrl+K) */}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium border border-surface-container-high/60 transition-colors cursor-pointer"
+              className="group flex-1 min-w-0 w-full h-9 px-3.5 rounded-full bg-surface-container-low/90 hover:bg-surface-container text-on-surface-variant/80 hover:text-on-surface border border-surface-container-high/70 hover:border-outline-variant flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
               title="Buscador rápido (Ctrl + K)"
               aria-label="Abrir buscador rápido"
             >
-              <Search className="w-4 h-4 text-primary shrink-0" />
-              <span className="hidden lg:inline">Buscar</span>
-              <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-surface-container-lowest border border-surface-container-high/60 rounded-md">
+              <span className="flex items-center gap-2 min-w-0">
+                <Search className="w-4 h-4 text-primary shrink-0" />
+                <span className="sm:hidden truncate font-medium group-hover:text-on-surface transition-colors">
+                  {tipoEspacio === "personal" ? "Buscar sección o acción..." : "Buscar personas, préstamos..."}
+                </span>
+                <span className="hidden sm:inline truncate font-medium group-hover:text-on-surface transition-colors">
+                  {tipoEspacio === "personal"
+                    ? "Buscar secciones o acciones rápidas..."
+                    : "Buscar personas, préstamos o acciones..."}
+                </span>
+              </span>
+              <kbd className="hidden md:inline-flex items-center px-2 py-0.5 text-[10px] font-mono text-on-surface-variant bg-surface-container-lowest border border-surface-container-high/70 rounded-full shrink-0">
                 Ctrl K
               </kbd>
             </button>
+          </div>
 
-            {/* Botón Importar Excel / CSV (oculto en móvil estrecho para evitar saturar el header) */}
+          {/* Acciones a la derecha (minimalistas) */}
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+            {/* Importar Excel / CSV (solo desktop grande; en móvil/tablet vive en Más y Ctrl+K) */}
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors cursor-pointer"
               title="Importar contactos, préstamos o movimientos desde Excel o CSV"
             >
               <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
@@ -1007,15 +1023,21 @@ export function DashboardShell({
             <div ref={alertsDropdownRef} className="relative">
               <button
                 type="button"
-                onClick={() => setShowAlertsDropdown((v) => !v)}
-                className="relative w-9 h-9 flex items-center justify-center rounded-xl bg-surface-container-low/70 hover:bg-surface-container text-on-surface border border-surface-container-high/60 transition-colors cursor-pointer"
+                onClick={() => {
+                  setShowAccountDropdown(false);
+                  setShowWorkspaceDropdown(false);
+                  setMobileNavOpen(false);
+                  setMobileQuickActionOpen(false);
+                  setShowAlertsDropdown((v) => !v);
+                }}
+                className="relative w-9 h-9 flex items-center justify-center rounded-xl hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                 title="Avisos de cobros y vencimientos"
                 aria-label="Centro de alertas"
               >
-                <Bell className="w-4 h-4 text-on-surface-variant" />
+                <Bell className="w-4 h-4" />
                 {alertLoans.total > 0 && (
                   <span
-                    className={`absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center ring-2 ring-surface-container-lowest ${
+                    className={`absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface-container-lowest tabular-nums ${
                       alertLoans.late.length > 0
                         ? "bg-error text-on-error"
                         : "bg-amber-500 text-white"
@@ -1176,26 +1198,154 @@ export function DashboardShell({
               </AnimatePresence>
             </div>
 
-            <ThemeToggle className="w-9 h-9 flex items-center justify-center bg-surface-container-low/70 border border-surface-container-high/60" />
+            <ThemeToggle className="w-9 h-9 hidden md:flex items-center justify-center hover:bg-surface-container-low" />
 
-            <span className="h-4 w-px bg-surface-container-high/80 shrink-0" aria-hidden="true" />
+            {/* Menú unificado de cuenta / avatar (móvil y desktop) */}
+            <div ref={accountDropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWorkspaceDropdown(false);
+                  setShowAlertsDropdown(false);
+                  setMobileNavOpen(false);
+                  setMobileQuickActionOpen(false);
+                  setShowAccountDropdown((v) => !v);
+                }}
+                aria-expanded={showAccountDropdown}
+                aria-haspopup="true"
+                aria-label="Abrir menú de cuenta"
+                className="h-9 px-1.5 rounded-xl hover:bg-surface-container-low transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-[11px] tracking-wider shrink-0">
+                  {avatarLetters}
+                </div>
+                <ChevronDown
+                  className={`hidden md:block w-3.5 h-3.5 text-on-surface-variant transition-transform duration-200 ${
+                    showAccountDropdown ? "rotate-180 text-primary" : ""
+                  }`}
+                />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              className="h-9 flex items-center gap-2 pl-1.5 pr-1.5 md:pr-3 rounded-xl bg-surface-container-low/70 border border-surface-container-high/60 hover:bg-surface-container md:hover:bg-surface-container-low/70 transition-colors shrink-0 cursor-pointer md:cursor-default"
-              aria-label="Abrir menú de usuario"
-            >
-              <div className="w-6 h-6 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-[10px] tracking-wider shrink-0">
-                {avatarLetters}
-              </div>
-              <div className="hidden md:flex flex-col text-left max-w-[140px] lg:max-w-[180px]">
-                <span className="text-[11px] font-bold text-on-surface leading-tight truncate">{userEmail}</span>
-                <span className="text-[10px] text-on-surface-variant leading-tight truncate">
-                  {espacioNombre} ({codigoMoneda})
-                </span>
-              </div>
-            </button>
+              <AnimatePresence>
+                {showAccountDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                    transition={{ duration: 0.15 }}
+                    className="fixed sm:absolute right-3 sm:right-0 top-[4.25rem] sm:top-11 w-[calc(100vw-1.5rem)] sm:w-64 max-w-[280px] bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-2xl z-50 overflow-hidden"
+                  >
+                    <div className="px-3.5 py-3 border-b border-surface-container-low bg-surface-container-low/40 flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-xs tracking-wider shrink-0">
+                        {avatarLetters}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-on-surface truncate">{userEmail}</p>
+                        <p className="text-[10px] text-on-surface-variant truncate">
+                          {espacioNombre} · {codigoMoneda}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Selector de espacio en móvil */}
+                    {espaciosDisponibles && espaciosDisponibles.length > 0 && (
+                      <div className="md:hidden p-1.5 border-b border-surface-container-low space-y-0.5">
+                        <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                          Espacio de trabajo
+                        </div>
+                        <div className="max-h-40 overflow-y-auto space-y-0.5">
+                          {espaciosDisponibles.map((esp) => {
+                            const isSelected = esp.id === espacioId;
+                            return (
+                              <button
+                                key={esp.id}
+                                type="button"
+                                onClick={() =>
+                                  handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda, esp.tipo_espacio)
+                                }
+                                className={`w-full text-left px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? "bg-primary/10 text-primary font-bold"
+                                    : "text-on-surface hover:bg-surface-container-low"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <FolderOpen
+                                    className={`w-3.5 h-3.5 shrink-0 ${
+                                      isSelected ? "text-primary" : "text-on-surface-variant"
+                                    }`}
+                                  />
+                                  <span className="truncate">{esp.nombre}</span>
+                                </div>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Apariencia / tema en móvil */}
+                    <div className="md:hidden px-3.5 py-2 border-b border-surface-container-low flex items-center justify-between">
+                      <span className="text-xs font-semibold text-on-surface">Tema</span>
+                      <ThemeToggle className="w-8 h-8 flex items-center justify-center bg-surface-container-low border border-surface-container-high/60" />
+                    </div>
+
+                    <div className="p-1.5 space-y-0.5">
+                      <Link
+                        href="/espacios"
+                        prefetch={true}
+                        onClick={() => setShowAccountDropdown(false)}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors"
+                      >
+                        <FolderOpen className="w-4 h-4 text-primary shrink-0" />
+                        <span>Gestionar espacios</span>
+                      </Link>
+                      <Link
+                        href="/configuracion"
+                        prefetch={true}
+                        onClick={() => {
+                          setShowAccountDropdown(false);
+                          navigateTo("/configuracion");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors"
+                      >
+                        <Settings className="w-4 h-4 text-on-surface-variant shrink-0" />
+                        <span>Configuración</span>
+                      </Link>
+                    </div>
+
+                    <div className="p-1.5 border-t border-surface-container-low">
+                      <form
+                        action={signOut}
+                        onSubmit={() => {
+                          setIsLoggingOut(true);
+                          clearSessionAccent();
+                        }}
+                      >
+                        <button
+                          type="submit"
+                          disabled={isLoggingOut}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-error-container/40 hover:text-error transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
+                        >
+                          {isLoggingOut ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin text-error shrink-0" />
+                              <span className="font-semibold text-error">Cerrando sesión...</span>
+                            </>
+                          ) : (
+                            <>
+                              <LogOut className="w-4 h-4 shrink-0" />
+                              <span>Cerrar sesión</span>
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </header>
 
@@ -1220,7 +1370,7 @@ export function DashboardShell({
         )}
       </AnimatePresence>
 
-      {/* Menú Flotante de Acción Rápida Móvil */}
+      {/* Menú Flotante de Acción Rápida Móvil (orden contextual por tipo de espacio) */}
       <AnimatePresence>
         {mobileQuickActionOpen && (
           <motion.div
@@ -1235,90 +1385,30 @@ export function DashboardShell({
               <span className="text-primary font-semibold">FinPal</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setMobileQuickActionOpen(false);
-                openModal("loan");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <HandCoins className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <span className="block font-bold">Prestar dinero</span>
-                <span className="block text-[10px] text-on-surface-variant font-normal">Anota a quién le prestas y cuánto</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileQuickActionOpen(false);
-                openModal("payment");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <ReceiptText className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <span className="block font-bold">Anotar cobro</span>
-                <span className="block text-[10px] text-on-surface-variant font-normal">Anota el dinero que te están pagando</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileQuickActionOpen(false);
-                openModal("movement");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <ArrowLeftRight className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <span className="block font-bold">Registrar movimiento</span>
-                <span className="block text-[10px] text-on-surface-variant font-normal">Ingreso, gasto o transferencia entre cuentas</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileQuickActionOpen(false);
-                openModal("contact");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                <UsersRound className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <span className="block font-bold">Nuevo contacto</span>
-                <span className="block text-[10px] text-on-surface-variant font-normal">Añadir deudor o cliente al directorio</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileQuickActionOpen(false);
-                openModal("account");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <WalletCards className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <span className="block font-bold">Nueva cuenta de dinero</span>
-                <span className="block text-[10px] text-on-surface-variant font-normal">Efectivo, banco o billetera digital</span>
-              </div>
-            </button>
+            {mobileQuickActions.map((action) => {
+              const IconComp = action.icon;
+              return (
+                <button
+                  key={action.key}
+                  type="button"
+                  onClick={() => {
+                    setMobileQuickActionOpen(false);
+                    openModal(action.key);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container-low text-on-surface text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${action.iconClass}`}>
+                    <IconComp className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <span className="block font-bold">{action.title}</span>
+                    <span className="block text-[10px] text-on-surface-variant font-normal">
+                      {action.description}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </motion.div>
         )}
       </AnimatePresence>
@@ -1334,8 +1424,9 @@ export function DashboardShell({
             href="/inicio"
             prefetch={true}
             onClick={() => {
-              setOptimisticPath("/inicio");
               setMobileQuickActionOpen(false);
+              setMobileNavOpen(false);
+              navigateTo("/inicio");
             }}
             className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
               activePath === "/inicio"
@@ -1352,58 +1443,56 @@ export function DashboardShell({
             <span className="text-[10px] truncate max-w-full">Inicio</span>
           </Link>
 
-          {/* 2.º slot contextual: Cuentas (Personal) o Préstamos (Mixto / Préstamos) */}
-          {tipoEspacio === "personal" ? (
-            <Link
-              href="/cuentas"
-              prefetch={true}
-              onClick={() => {
-                setOptimisticPath("/cuentas");
-                setMobileQuickActionOpen(false);
-              }}
-              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-                activePath === "/cuentas"
-                  ? "text-primary font-bold"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              <div className="relative">
-                <WalletCards className="w-5 h-5" />
-                {activePath === "/cuentas" && (
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-                )}
-              </div>
-              <span className="text-[10px] truncate max-w-full">Cuentas</span>
-            </Link>
-          ) : (
-            <Link
-              href="/prestamos"
-              prefetch={true}
-              onClick={() => {
-                setOptimisticPath("/prestamos");
-                setMobileQuickActionOpen(false);
-              }}
-              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-                activePath === "/prestamos"
-                  ? "text-primary font-bold"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              <div className="relative">
-                <HandCoins className="w-5 h-5" />
-                {activePath === "/prestamos" && (
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-                )}
-              </div>
-              <span className="text-[10px] truncate max-w-full">Préstamos</span>
-            </Link>
-          )}
+          {/* 2.º slot contextual: Movimientos (Personal) o Préstamos (Mixto / Préstamos) */}
+          {(() => {
+            const Slot2Icon = dockSlot2.icon;
+            const isSlot2Active = activePath === dockSlot2.path;
+            const showBadge = dockSlot2.key === "prestamos" && totals.lateCount > 0;
+            return (
+              <Link
+                href={dockSlot2.path}
+                prefetch={true}
+                onClick={() => {
+                  setMobileQuickActionOpen(false);
+                  setMobileNavOpen(false);
+                  navigateTo(dockSlot2.path);
+                }}
+                className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
+                  isSlot2Active
+                    ? "text-primary font-bold"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <div className="relative">
+                  <Slot2Icon className="w-5 h-5" />
+                  {showBadge && (
+                    <span
+                      className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-error text-on-error text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface-container-lowest tabular-nums"
+                      aria-label={`${totals.lateCount} préstamos con atraso`}
+                    >
+                      {totals.lateCount > 9 ? "9+" : totals.lateCount}
+                    </span>
+                  )}
+                  {isSlot2Active && (
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
+                  )}
+                </div>
+                <span className="text-[10px] truncate max-w-full">{dockSlot2.label}</span>
+              </Link>
+            );
+          })()}
 
           {/* Botón Central de Acción Rápida (+) */}
           <div className="w-full flex items-center justify-center">
             <button
               type="button"
-              onClick={() => setMobileQuickActionOpen((v) => !v)}
+              onClick={() => {
+                setMobileNavOpen(false);
+                setShowWorkspaceDropdown(false);
+                setShowAlertsDropdown(false);
+                setShowAccountDropdown(false);
+                setMobileQuickActionOpen((v) => !v);
+              }}
               className={`-mt-5 w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer ${
                 mobileQuickActionOpen
                   ? "bg-on-surface text-surface-container-lowest rotate-45 scale-105"
@@ -1415,34 +1504,44 @@ export function DashboardShell({
             </button>
           </div>
 
-          {/* Movimientos */}
-          <Link
-            href="/movimientos"
-            prefetch={true}
-            onClick={() => {
-              setOptimisticPath("/movimientos");
-              setMobileQuickActionOpen(false);
-            }}
-            className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-              activePath === "/movimientos"
-                ? "text-primary font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <div className="relative">
-              <ArrowLeftRight className="w-5 h-5" />
-              {activePath === "/movimientos" && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-              )}
-            </div>
-            <span className="text-[10px] truncate max-w-full">Movimientos</span>
-          </Link>
+          {/* 4.º slot contextual: Cuentas (Personal), Cobros (Préstamos) o Movimientos (Mixto) */}
+          {(() => {
+            const Slot4Icon = dockSlot4.icon;
+            const isSlot4Active = activePath === dockSlot4.path;
+            return (
+              <Link
+                href={dockSlot4.path}
+                prefetch={true}
+                onClick={() => {
+                  setMobileQuickActionOpen(false);
+                  setMobileNavOpen(false);
+                  navigateTo(dockSlot4.path);
+                }}
+                className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
+                  isSlot4Active
+                    ? "text-primary font-bold"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <div className="relative">
+                  <Slot4Icon className="w-5 h-5" />
+                  {isSlot4Active && (
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
+                  )}
+                </div>
+                <span className="text-[10px] truncate max-w-full">{dockSlot4.label}</span>
+              </Link>
+            );
+          })()}
 
           {/* Más Secciones */}
           <button
             type="button"
             onClick={() => {
               setMobileQuickActionOpen(false);
+              setShowWorkspaceDropdown(false);
+              setShowAlertsDropdown(false);
+              setShowAccountDropdown(false);
               setMobileNavOpen((v) => !v);
             }}
             className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
@@ -1451,9 +1550,16 @@ export function DashboardShell({
                 : "text-on-surface-variant hover:text-on-surface"
             }`}
             aria-label="Abrir más secciones"
+            aria-expanded={mobileNavOpen}
           >
             <div className="relative">
               <LayoutGrid className="w-5 h-5" />
+              {hasLateInMore && !mobileNavOpen && (
+                <span
+                  className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"
+                  aria-label="Hay préstamos con atraso en Más"
+                />
+              )}
               {(isMoreActive || mobileNavOpen) && (
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
               )}
@@ -1637,7 +1743,7 @@ export function DashboardShell({
         contactos={contactos}
         prestamos={prestamos}
         openModal={openModal}
-        onNavigate={(path) => setOptimisticPath(path)}
+        onNavigate={(path) => navigateTo(path)}
       />
 
       {/* Monitor de inactividad de sesión (alerta a 15m, cierre automático a 20m) */}
