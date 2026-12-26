@@ -87,7 +87,6 @@ import { eliminarMiCuentaDefinitivamente } from "@/app/(dashboard)/configuracion
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   ModalReciboCobro,
-  ModalSimuladorPrestamo,
   ModalKardexPrestamo,
   ModalFichaContacto,
 } from "@/components/finpal-modals";
@@ -95,7 +94,6 @@ import { getContactosArchivados, reactivarContacto } from "@/app/(dashboard)/con
 import { anularPago } from "@/app/(dashboard)/pagos/actions";
 import { eliminarMovimiento } from "@/app/(dashboard)/movimientos/actions";
 import { ModalAuditoriaEliminaciones } from "@/components/modal-auditoria-eliminaciones";
-import { Calculator, Tag } from "lucide-react";
 
 
 export type PageName =
@@ -142,7 +140,6 @@ export default function DashboardClient({
   } = useEspacio();
   const [notaModal, setNotaModal] = useState<{ titulo: string; subtitulo?: string; texto: string } | null>(null);
   const [reciboPago, setReciboPago] = useState<Pago | null>(null);
-  const [simuladorOpen, setSimuladorOpen] = useState(false);
   const [kardexPrestamoId, setKardexPrestamoId] = useState<string | null>(null);
   const [fichaContacto, setFichaContacto] = useState<{ contacto: Contacto; tab: "ficha" | "editar" } | null>(null);
 
@@ -190,7 +187,6 @@ export default function DashboardClient({
             movimientos={movimientos}
             totals={totals}
             openModal={(m, preset) => openModal(m, preset)}
-            onOpenSimulador={() => setSimuladorOpen(true)}
             onOpenKardex={(id) => setKardexPrestamoId(id)}
             onVerNota={handleVerNota}
           />
@@ -217,7 +213,6 @@ export default function DashboardClient({
             setSuccessNotice={setSuccessNotice}
             openModal={() => openModal("loan")}
             onCobrarPrestamo={(loanId) => openModal("payment", { loanId })}
-            onOpenSimulador={() => setSimuladorOpen(true)}
             onOpenKardex={(loanId) => setKardexPrestamoId(loanId)}
             onVerNota={handleVerNota}
             onStatusChange={async (prestamoId, estado) => {
@@ -313,19 +308,6 @@ export default function DashboardClient({
             }
             espacioNombre={espacioNombre}
             onClose={() => setReciboPago(null)}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {simuladorOpen && (
-          <ModalSimuladorPrestamo
-            tasaPredeterminada={preferencias.tasaInteresPredeterminada}
-            onClose={() => setSimuladorOpen(false)}
-            onUsarEnPrestamo={(preset) => {
-              setSimuladorOpen(false);
-              openModal("loan", preset);
-            }}
           />
         )}
       </AnimatePresence>
@@ -724,7 +706,6 @@ function DashboardView({
   movimientos,
   totals,
   openModal,
-  onOpenSimulador,
   onOpenKardex,
   onVerNota,
 }: {
@@ -736,7 +717,6 @@ function DashboardView({
     m: "loan" | "payment" | "movement",
     preset?: { loanId?: string; contactId?: string; movementType?: "ingreso" | "gasto" | "transferencia" | "ajuste" },
   ) => void;
-  onOpenSimulador: () => void;
   onOpenKardex: (loanId: string) => void;
   onVerNota: (titulo: string, subtitulo?: string, texto?: string | null) => void;
 }) {
@@ -852,17 +832,6 @@ function DashboardView({
             )}
           </div>
 
-          {tipoEspacio !== "personal" && (
-            <button
-              type="button"
-              onClick={onOpenSimulador}
-              className="w-9 h-9 flex items-center justify-center rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
-              title="Simulador de préstamo"
-              aria-label="Simulador de préstamo"
-            >
-              <Calculator className="w-4 h-4" />
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
@@ -1888,7 +1857,6 @@ function PrestamosView({
   setSuccessNotice,
   openModal,
   onCobrarPrestamo,
-  onOpenSimulador,
   onOpenKardex,
   onStatusChange,
   onVerNota,
@@ -1900,7 +1868,6 @@ function PrestamosView({
   setSuccessNotice: (msg: string | null) => void;
   openModal: () => void;
   onCobrarPrestamo: (loanId: string) => void;
-  onOpenSimulador: () => void;
   onOpenKardex: (loanId: string) => void;
   onStatusChange: (prestamoId: string, estado: "activo" | "pagado" | "atrasado" | "cancelado") => Promise<void>;
   onVerNota: (titulo: string, subtitulo?: string, texto?: string | null) => void;
@@ -2014,14 +1981,6 @@ function PrestamosView({
           <p className="text-xs text-on-surface-variant mt-0.5">Cartera de préstamos, ventas a crédito, amortizaciones y expedientes activos.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenSimulador}
-            className="px-3.5 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-          >
-            <Calculator className="w-4 h-4 text-primary" />
-            <span>Simulador</span>
-          </button>
           <button className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer" onClick={openModal}>
             <Plus className="w-4 h-4" /><span>Nuevo préstamo</span>
           </button>
@@ -2383,7 +2342,7 @@ function PrestamosView({
                       type="button"
                       onClick={() => onOpenKardex(l.id)}
                       className="text-on-surface-variant hover:text-primary font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                      title="Ver extracto, simulación y expediente completo"
+                      title="Ver extracto y expediente completo"
                     >
                       <span>Expediente</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
