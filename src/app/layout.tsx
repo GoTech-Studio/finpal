@@ -59,7 +59,6 @@ export const metadata: Metadata = {
     "flujo de caja",
     "registro de gastos e ingresos",
     "cuentas de dinero",
-    "calculadora de préstamos",
     "amortización de préstamos",
     "control de cobros",
     "finanzas bolivia",

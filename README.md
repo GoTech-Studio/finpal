@@ -20,9 +20,8 @@ El proyecto no pretende reemplazar un sistema contable empresarial; está diseñ
 
 ## Qué permite hacer
 
-### Préstamos, simulador y cobros
+### Préstamos y cobros
 - **Préstamos flexibles:** registra préstamos con frecuencia **mensual, quincenal o semanal**, interés por ciclo, fecha de desembolso, día esperado de cobro y duración opcional en cuotas.
-- **Simulador de cuotas integrado:** calcula antes de prestar la proyección de pagos bajo modalidad de **abono fijo a capital** o **cuota fija (Sistema Francés)**, o aplica una cuota sugerida con un clic.
 - **Cobros con trazabilidad real:** registra cobros completos, atrasados, parciales o **solo interés**, distinguiendo siempre el período devengado de la fecha en que se recibió el dinero.
 - **Expediente / Kardex 360° del préstamo:** consulta en una sola vista la barra de amortización de capital recuperado, el historial cronológico de pagos y realiza **ampliaciones de capital (refinanciamiento)** con abono o descuento directo en cuenta.
 - **Comprobantes digitales y reversiones:** genera recibos de cobro listos para copiar o imprimir en PDF y anula cobros registrados por error revirtiendo automáticamente los saldos e historiales.
@@ -47,7 +46,7 @@ El proyecto no pretende reemplazar un sistema contable empresarial; está diseñ
 
 ## Estado
 
-El producto cuenta con un flujo completo y funcional de punta a punta para espacios de trabajo, cuentas, transferencias, préstamos con simulador, cobros parciales con comprobante, expediente 360° de deudores, reportes analíticos y seguridad endurecida. Se siguen incorporando mejoras continuas de experiencia de usuario conforme evoluciona el proyecto.
+El producto cuenta con un flujo completo y funcional de punta a punta para espacios de trabajo, cuentas, transferencias, préstamos, cobros parciales con comprobante, expediente 360° de deudores, reportes analíticos y seguridad endurecida. Se siguen incorporando mejoras continuas de experiencia de usuario conforme evoluciona el proyecto.
 
 ## Tecnologías
 
