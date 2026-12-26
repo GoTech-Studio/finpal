@@ -62,7 +62,10 @@ export function RecurrentesSection({
   const [diaEjecucion, setDiaEjecucion] = useState("1");
 
   const load = useCallback(async () => {
-    if (!espacioId) return;
+    if (!espacioId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await getMovimientosRecurrentes(espacioId);
@@ -74,8 +77,31 @@ export function RecurrentesSection({
   }, [espacioId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    if (!espacioId) {
+      queueMicrotask(() => {
+        if (active) setLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+    queueMicrotask(() => {
+      if (active) setLoading(true);
+    });
+    getMovimientosRecurrentes(espacioId)
+      .then((res) => {
+        if (!active) return;
+        setItems(res.items);
+        setMigrationPending(Boolean(res.migrationPending));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [espacioId]);
 
   useEffect(() => {
     if (!cuentaId && cuentas.length > 0) {

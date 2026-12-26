@@ -18,9 +18,7 @@ import {
   Archive,
   CheckCircle2,
   Clock,
-  Sparkles,
   RotateCcw,
-  ShieldCheck,
   Download,
 } from "lucide-react";
 import {
@@ -55,6 +53,52 @@ const selectCls =
 // 1. COMPROBANTE OFICIAL DE PAGO PARA EL DEUDOR (IMAGEN Y PDF/IMPRESIÓN)
 // ═══════════════════════════════════════════════════════════════════════════
 
+const RECEIPT_ACCENTS: Record<
+  string,
+  { hex: string; hexDark: string; hexLight: string; softBg: string; softBorder: string; softText: string }
+> = {
+  verde: {
+    hex: "#059669",
+    hexDark: "#047857",
+    hexLight: "#10b981",
+    softBg: "#ecfdf5",
+    softBorder: "#a7f3d0",
+    softText: "#065f46",
+  },
+  azul: {
+    hex: "#2563eb",
+    hexDark: "#1d4ed8",
+    hexLight: "#3b82f6",
+    softBg: "#eff6ff",
+    softBorder: "#bfdbfe",
+    softText: "#1e40af",
+  },
+  violeta: {
+    hex: "#7c3aed",
+    hexDark: "#6d28d9",
+    hexLight: "#8b5cf6",
+    softBg: "#f5f3ff",
+    softBorder: "#ddd6fe",
+    softText: "#5b21b6",
+  },
+  naranja: {
+    hex: "#ea580c",
+    hexDark: "#c2410c",
+    hexLight: "#f97316",
+    softBg: "#fff7ed",
+    softBorder: "#fed7aa",
+    softText: "#9a3412",
+  },
+  rosa: {
+    hex: "#e11d48",
+    hexDark: "#be123c",
+    hexLight: "#f43f5e",
+    softBg: "#fff1f2",
+    softBorder: "#fecdd3",
+    softText: "#9f1239",
+  },
+};
+
 export function ReciboClienteDocumento({
   pago,
   espacioNombre,
@@ -80,165 +124,165 @@ export function ReciboClienteDocumento({
     mensaje: string;
   };
 }) {
+  const accent = (colorAcento && RECEIPT_ACCENTS[colorAcento]) || RECEIPT_ACCENTS.verde;
+
   return (
     <div
-      className="bg-white text-slate-900 w-full max-w-[740px] mx-auto p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-xs relative overflow-hidden font-sans print:border-none print:shadow-none print:p-6 print:rounded-none"
+      className="bg-white text-slate-900 w-full max-w-[540px] mx-auto relative overflow-hidden font-sans print:max-w-[540px] print:rounded-none"
       style={{ boxSizing: "border-box" }}
     >
-      {/* Banda decorativa superior oficial FinPal */}
-      <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-600" />
+      {/* Franja superior degradada con el acento del espacio */}
+      <div
+        className="h-2 w-full"
+        style={{ background: `linear-gradient(90deg, ${accent.hexDark}, ${accent.hex}, ${accent.hexLight})` }}
+      />
 
-      {/* Cabecera Oficial del Comprobante */}
-      <div className="flex items-start justify-between gap-4 pb-4 border-b border-dashed border-slate-200 mt-1">
-        <div className="flex items-center gap-3">
-          <FinPalLogo size={42} className="w-10 h-10 shrink-0" colorAcento={colorAcento} />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 font-heading">
-                Fin<span className="text-emerald-600">Pal</span>
-              </span>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                #REC-{folio}
-              </span>
-            </div>
-            <p className="text-[11px] font-bold tracking-wider uppercase text-emerald-700 mt-0.5">
-              Comprobante Oficial de Pago
+      {/* Cabecera con degradado suave */}
+      <div
+        className="px-6 pt-5 pb-4 flex items-center justify-between gap-3 border-b"
+        style={{
+          background: `linear-gradient(180deg, ${accent.softBg} 0%, #ffffff 100%)`,
+          borderBottomColor: accent.softBorder,
+        }}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <FinPalLogo size={34} className="w-8 h-8 shrink-0" colorAcento={colorAcento} />
+          <div className="min-w-0">
+            <span className="text-lg font-black tracking-tight text-slate-900 font-heading leading-none block">
+              Fin<span style={{ color: accent.hex }}>Pal</span>
+            </span>
+            <p className="text-[11px] font-medium text-slate-500 truncate mt-0.5">
+              {espacioNombre ? espacioNombre : "Comprobante de pago"}
             </p>
-            {espacioNombre && (
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Emitido por: <strong className="text-slate-700 font-semibold">{espacioNombre}</strong>
-              </p>
-            )}
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold whitespace-nowrap mb-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>PAGO CONFIRMADO</span>
-          </div>
-          <p className="text-[10px] text-slate-500 font-mono">
+          <span
+            className="inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md border"
+            style={{
+              backgroundColor: accent.softBg,
+              color: accent.softText,
+              borderColor: accent.softBorder,
+            }}
+          >
+            REC-{folio}
+          </span>
+          <p className="text-[10px] text-slate-500 font-mono mt-1">
             {fechaHoraRegistro}
           </p>
         </div>
       </div>
 
-      {/* Monto Recibido - Tarjeta Hero Horizontal Amplia */}
-      <div className="my-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-emerald-50/80 border border-emerald-200/80 p-4 sm:p-5 text-center relative overflow-hidden">
-        <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-emerald-200/30 blur-lg pointer-events-none" />
-        <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-800 block mb-1">
-          Monto Total Recibido
-        </span>
-        <div className="font-mono text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          {money(Number(pago.monto_total))}
-        </div>
-        <p className="text-xs text-slate-600 mt-1">
-          Acreditado con éxito el <strong className="text-slate-800 font-semibold">{formatDateEs(pago.recibido_en)}</strong>
-        </p>
-      </div>
-
-      {/* Datos del Cliente y la Operación en 2 Columnas Anchas */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 text-xs">
-        {/* Columna Izquierda: Cliente & Crédito */}
-        <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-3 space-y-2">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
-            <span className="text-slate-500 font-medium">Cliente / Pagador:</span>
-            <span className="font-bold text-slate-900 text-right truncate max-w-[190px]">
-              {deudorNombre}
-            </span>
+      {/* Bloque hero: monto confirmado con énfasis de color */}
+      <div className="px-6 pt-4 pb-2">
+        <div
+          className="rounded-2xl px-5 py-5 text-center border"
+          style={{
+            background: `linear-gradient(135deg, ${accent.softBg} 0%, #ffffff 100%)`,
+            borderColor: accent.softBorder,
+          }}
+        >
+          <div
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase mb-2.5 shadow-2xs"
+            style={{ backgroundColor: accent.hex, color: "#ffffff" }}
+          >
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
+            <span>Pago confirmado</span>
           </div>
-
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
-            <span className="text-slate-500 font-medium">Concepto / Motivo:</span>
-            <span className="font-semibold text-slate-800 text-right truncate max-w-[190px]">
-              {prestamoNombre}
-            </span>
+          <div
+            className="font-heading text-4xl sm:text-[42px] font-black tracking-tight tabular-nums leading-none"
+            style={{ color: accent.hexDark }}
+          >
+            {money(Number(pago.monto_total))}
           </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-slate-500 font-medium">Mes o cuota:</span>
-            <span className="font-bold text-emerald-700 text-right">
-              {pago.fecha_esperada ? formatMonthYear(pago.fecha_esperada) : "A cuenta general"}
-            </span>
-          </div>
-        </div>
-
-        {/* Columna Derecha: Método y Puntualidad */}
-        <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-3 space-y-2">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
-            <span className="text-slate-500 font-medium">Forma de entrega:</span>
-            <span className="font-semibold text-slate-800 text-right">
-              {pago.metodo_pago || "Efectivo / Transferencia"}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-slate-500 font-medium">Cumplimiento:</span>
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-bold text-[11px] ${
-                puntualidad.esPuntual
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                  : "bg-amber-100 text-amber-800 border border-amber-300"
-              }`}
-            >
-              {puntualidad.esPuntual ? "✓ Pago puntual" : puntualidad.mensaje}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Estado del Crédito para el Cliente (Sin notas privadas ni desglose de ganancias) */}
-      <div className="mb-4">
-        {saldoActualPrestamo !== null && saldoActualPrestamo <= 0.01 ? (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-300 p-3 text-center space-y-0.5">
-            <div className="flex items-center justify-center gap-2 text-emerald-800 font-black text-xs sm:text-sm">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>¡CRÉDITO 100% SALDADO Y CANCELADO!</span>
-            </div>
-            <p className="text-[11px] text-emerald-700">
-              Certificamos que esta deuda ha quedado completamente liquidada. Saldo pendiente: <strong>0.00</strong>.
-            </p>
-          </div>
-        ) : saldoActualPrestamo !== null && saldoActualPrestamo > 0.01 ? (
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">Saldo restante de su crédito:</span>
-            <span className="font-mono font-extrabold text-sm text-slate-900">
-              {money(saldoActualPrestamo)}
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Mensaje de Agradecimiento y Confianza Institucional */}
-      <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/70 p-3 mb-4 text-xs text-emerald-950 flex items-start gap-2.5">
-        <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-        <div className="space-y-0.5">
-          <p className="font-bold">¡Muchas gracias por su confianza y cumplimiento!</p>
-          <p className="text-slate-600 leading-relaxed text-[11px]">
-            Estimado(a) <strong>{deudorNombre}</strong>: su puntualidad mantiene abiertas las puertas para futuros respaldos financieros. Es un placer contar con usted.
+          <p className="text-xs text-slate-600 mt-2">
+            Recibido el <span className="font-semibold text-slate-800">{formatDateEs(pago.recibido_en)}</span>
+            {" · "}
+            <span>{pago.metodo_pago || "Efectivo / Transferencia"}</span>
           </p>
         </div>
       </div>
 
-      {/* Pie de Certificación y Seguridad Digital */}
-      <div className="pt-3 border-t border-dashed border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-[11px] text-slate-500">
-        <div className="flex items-center gap-2.5">
-          <div className="font-mono text-sm tracking-tighter text-slate-400 select-none">
-            ❚❙❘❚❙❚❘❙❚❘❚❙❘
-          </div>
-          <div>
-            <p className="font-mono font-bold text-slate-700">
-              ID: FP-{folio}-{pago.prestamo_id.slice(0, 4).toUpperCase()}
-            </p>
-            <p className="text-[10px] text-slate-500">
-              Comprobante digital emitido en FinPal · Documento oficial de respaldo
-            </p>
-          </div>
+      {/* Detalle estructurado clave-valor */}
+      <div className="px-6 py-4 divide-y divide-slate-100 text-xs">
+        <div className="py-2.5 flex items-center justify-between gap-4">
+          <span className="text-slate-500 shrink-0">Pagador</span>
+          <span className="font-bold text-slate-900 text-right truncate">{deudorNombre}</span>
         </div>
+        <div className="py-2.5 flex items-center justify-between gap-4">
+          <span className="text-slate-500 shrink-0">Concepto</span>
+          <span className="font-semibold text-slate-800 text-right truncate">{prestamoNombre}</span>
+        </div>
+        <div className="py-2.5 flex items-center justify-between gap-4">
+          <span className="text-slate-500 shrink-0">Período / Cuota</span>
+          <span className="font-semibold text-right" style={{ color: accent.softText }}>
+            {pago.fecha_esperada ? formatMonthYear(pago.fecha_esperada) : "A cuenta general"}
+          </span>
+        </div>
+        <div className="py-2.5 flex items-center justify-between gap-4">
+          <span className="text-slate-500 shrink-0">Cumplimiento</span>
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+              puntualidad.esPuntual
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-700 border-amber-200"
+            }`}
+          >
+            {puntualidad.esPuntual ? "Puntual" : puntualidad.mensaje}
+          </span>
+        </div>
+      </div>
 
-        <div className="text-[10px] text-slate-400 font-mono">
-          Folio #{folio}
+      {/* Estado del crédito */}
+      {saldoActualPrestamo !== null && (
+        <div className="px-6 pb-5">
+          {saldoActualPrestamo <= 0.01 ? (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-300/80 px-4 py-3 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2.5 text-emerald-900 font-bold">
+                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
+                <span>Crédito saldado por completo</span>
+              </div>
+              <span className="font-mono font-extrabold text-sm text-emerald-700 tabular-nums">
+                0.00
+              </span>
+            </div>
+          ) : (
+            <div
+              className="rounded-xl border border-l-4 px-4 py-3 flex items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: accent.softBg,
+                borderColor: accent.softBorder,
+                borderLeftColor: accent.hex,
+              }}
+            >
+              <span className="font-medium" style={{ color: accent.softText }}>
+                Saldo restante del crédito
+              </span>
+              <span
+                className="font-mono font-extrabold text-sm tabular-nums"
+                style={{ color: accent.hexDark }}
+              >
+                {money(saldoActualPrestamo)}
+              </span>
+            </div>
+          )}
         </div>
+      )}
+
+      {/* Pie con tinte suave y código resaltado */}
+      <div
+        className="px-6 py-3.5 border-t flex items-center justify-between gap-3 text-[10px]"
+        style={{ backgroundColor: accent.softBg, borderTopColor: accent.softBorder }}
+      >
+        <span className="text-slate-600 font-medium">
+          Gracias por su puntualidad y confianza · FinPal
+        </span>
+        <span className="font-mono font-bold shrink-0" style={{ color: accent.softText }}>
+          FP-{folio}-{pago.prestamo_id.slice(0, 4).toUpperCase()}
+        </span>
       </div>
     </div>
   );
@@ -406,31 +450,33 @@ export function ModalReciboCobro({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 14 }}
           transition={{ type: "spring", damping: 25, stiffness: 350 }}
-          className="bg-surface-container-lowest border border-surface-container-high/90 rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[94vh] relative select-text"
+          className="bg-surface-container-lowest border border-surface-container-high/90 rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[94vh] relative select-text"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Banda decorativa superior */}
-          <div className="h-2 w-full bg-gradient-to-r from-primary via-emerald-500 to-primary/80 shrink-0" />
-
           {/* Encabezado del modal */}
-          <div className="p-4 sm:p-5 border-b border-surface-container-high/80 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
+          <div className="px-5 py-4 border-b border-surface-container-high/70 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <ReceiptText className="w-4.5 h-4.5" />
               </div>
-              <div>
-                <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface">
-                  ¡Cobro registrado con éxito!
-                </h2>
-                <p className="text-[11px] text-on-surface-variant">
-                  Guardado en tu panel. Abajo tienes tu resumen interno y el comprobante listo para tu cliente.
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-heading text-base font-extrabold text-on-surface truncate">
+                    Comprobante de cobro
+                  </h2>
+                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface-container text-on-surface-variant shrink-0">
+                    #REC-{folio}
+                  </span>
+                </div>
+                <p className="text-[11px] text-on-surface-variant truncate">
+                  Resumen interno privado y recibo listo para compartir con {deudorNombre}.
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
               aria-label="Cerrar modal"
             >
               <X className="w-5 h-5" />
@@ -438,67 +484,62 @@ export function ModalReciboCobro({
           </div>
 
           {/* Cuerpo con Scroll: Resumen Interno + Comprobante para el Cliente */}
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
-            {/* Tarjeta de Resumen Interno (Privado para el usuario) */}
-            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-2 text-xs">
-              <div className="flex items-center justify-between font-bold text-on-surface">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-primary" />
-                  <span>Resumen interno de este cobro:</span>
+          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 bg-surface-container-low/40">
+            {/* Tarjeta compacta de Resumen Interno (Privado para el usuario) */}
+            <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  <span>Resumen interno (privado)</span>
                 </span>
-                <span className="font-mono text-sm sm:text-base text-primary font-bold">
+                <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-md bg-primary/12 text-primary tabular-nums">
                   {money(Number(pago.monto_total))}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-primary/10 text-on-surface-variant">
-                <div className="flex items-center justify-between">
-                  <span>Resta a la deuda de capital:</span>
-                  <strong className="font-mono text-on-surface">{money(Number(pago.monto_principal))}</strong>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-surface-container-low">
+                <div className="min-w-0">
+                  <span className="block text-[10px] text-outline">Capital</span>
+                  <span className="font-mono font-semibold text-on-surface tabular-nums truncate block">
+                    {money(Number(pago.monto_principal))}
+                  </span>
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <span>Tu ganancia por interés:</span>
-                  <strong className="font-mono text-primary">{money(Number(pago.monto_interes))}</strong>
+                <div className="min-w-0">
+                  <span className="block text-[10px] text-outline">Interés</span>
+                  <span className="font-mono font-semibold text-primary tabular-nums truncate block">
+                    {money(Number(pago.monto_interes))}
+                  </span>
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <span>Ingresado en cuenta:</span>
-                  <strong className="text-on-surface truncate max-w-[140px]">{cuentaNombre}</strong>
+                <div className="min-w-0">
+                  <span className="block text-[10px] text-outline">Cuenta</span>
+                  <span className="font-medium text-on-surface truncate block">{cuentaNombre}</span>
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <span>Deuda que le queda:</span>
-                  <strong className="font-mono text-on-surface">
+                <div className="min-w-0">
+                  <span className="block text-[10px] text-outline">Saldo restante</span>
+                  <span className="font-mono font-semibold text-on-surface tabular-nums truncate block">
                     {saldoActualPrestamo !== null ? money(saldoActualPrestamo) : "0.00"}
-                  </strong>
+                  </span>
                 </div>
               </div>
 
               {pago.notas && (
-                <div className="pt-2 border-t border-primary/10 text-[11px] text-on-surface-variant break-words [overflow-wrap:anywhere]">
-                  <span className="font-semibold text-on-surface">Tu apunte interno:</span>{" "}
+                <div className="pt-2 border-t border-surface-container-low text-[11px] text-on-surface-variant break-words [overflow-wrap:anywhere]">
+                  <span className="font-semibold text-on-surface">Nota privada:</span>{" "}
                   <span className="italic">{pago.notas}</span>
                 </div>
               )}
             </div>
 
-            {/* Separador con Título de la Sección del Cliente */}
-            <div className="pt-1">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                  <ReceiptText className="w-4 h-4 text-emerald-600" />
-                  <span>Comprobante para entregar a {deudorNombre}</span>
-                </span>
-                <span className="text-[11px] text-on-surface-variant">
-                  Sin notas privadas ni desglose de ganancia
-                </span>
+            {/* Comprobante limpio para el Cliente (único marco + captura PNG) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-0.5 text-[11px] text-on-surface-variant">
+                <span className="font-semibold text-on-surface">Vista previa para {deudorNombre}</span>
+                <span>Sin notas privadas ni ganancia</span>
               </div>
 
-              {/* Documento Renderizado (Servirá para la Imagen y Previsualización) */}
               <div
                 ref={reciboDocRef}
-                className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm"
+                className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-md max-w-[540px] mx-auto"
               >
                 <ReciboClienteDocumento
                   pago={pago}
@@ -516,60 +557,57 @@ export function ModalReciboCobro({
           </div>
 
           {/* Barra de Acciones */}
-          <div className="p-4 bg-surface-container-low/80 border-t border-outline/15 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="px-4 py-3.5 sm:px-5 bg-surface-container-lowest border-t border-surface-container-high/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
-              {/* Botón Generar Imagen (PNG) */}
               <button
                 type="button"
                 onClick={handleGenerarImagen}
                 disabled={generandoImagen}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                title="Generar y descargar imagen PNG del comprobante"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                title="Descargar imagen PNG del comprobante"
               >
                 {generandoImagen ? (
                   <>
-                    <Clock className="w-4 h-4 animate-spin" />
+                    <Clock className="w-3.5 h-3.5 animate-spin" />
                     <span>Generando...</span>
                   </>
                 ) : imagenDescargada ? (
                   <>
-                    <Check className="w-4 h-4 text-white" />
-                    <span>¡Imagen guardada!</span>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Guardada</span>
                   </>
                 ) : (
                   <>
-                    <Download className="w-4 h-4" />
-                    <span>Generar imagen</span>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Descargar PNG</span>
                   </>
                 )}
               </button>
 
-              {/* Botón Imprimir / PDF */}
               <button
                 type="button"
                 onClick={handleImprimir}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-outline/20 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-surface-container-high bg-surface-container-low/60 hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
                 title="Imprimir o guardar como PDF en 1 sola hoja"
               >
                 <Printer className="w-3.5 h-3.5 text-on-surface-variant" />
                 <span>Imprimir / PDF</span>
               </button>
 
-              {/* Botón Copiar Texto */}
               <button
                 type="button"
                 onClick={handleCopiarTexto}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-outline/20 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
-                title="Copiar texto formateado para enviar por WhatsApp o mensaje"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-surface-container-high bg-surface-container-low/60 hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
+                title="Copiar texto formateado para enviar por WhatsApp"
               >
                 {copiado ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-emerald-500 font-bold">¡Copiado!</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Copiado</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-primary" />
+                    <Copy className="w-3.5 h-3.5 text-on-surface-variant" />
                     <span>Copiar texto</span>
                   </>
                 )}
@@ -579,9 +617,9 @@ export function ModalReciboCobro({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-xs transition-colors cursor-pointer ml-auto"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer ml-auto"
             >
-              Listo
+              Cerrar
             </button>
           </div>
         </motion.div>
