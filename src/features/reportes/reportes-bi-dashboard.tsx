@@ -1,23 +1,24 @@
 "use client";
 
-import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
-import { motion } from "motion/react";
+import { useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { motion, AnimatePresence } from "motion/react";
 import {
   Sparkles,
   SlidersHorizontal,
   FileSpreadsheet,
   Download,
   Printer,
-  Filter,
   LayoutGrid,
   RotateCcw,
   GripVertical,
   ChevronUp,
   ChevronDown,
-  Maximize2,
-  Minimize2,
   X,
-  Trash2,
+  BarChart3,
+  LineChart,
+  List,
+  Tag,
 } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { useDashboard, rel, loanBalance, type Prestamo } from "@/lib/dashboard-context";
@@ -33,24 +34,40 @@ import { useReportesData } from "./use-reportes-data";
 import { exportarExcel, exportarCsv } from "./reportes-export";
 
 // Widgets modulares
-import { WidgetKpiFlujo } from "./widgets/widget-kpi-flujo";
-import { WidgetKpiCartera } from "./widgets/widget-kpi-cartera";
+import { WidgetKpiResumen } from "./widgets/widget-kpi-resumen";
 import { WidgetChartHistorico } from "./widgets/widget-chart-historico";
 import { WidgetFlujoNeto } from "./widgets/widget-flujo-neto";
 import { WidgetChartSalud } from "./widgets/widget-chart-salud";
 import { WidgetTopDeudores } from "./widgets/widget-top-deudores";
 import { WidgetLiquidezCuentas } from "./widgets/widget-liquidez-cuentas";
-import { WidgetSmartInsights } from "./widgets/widget-smart-insights";
-import { WidgetTablaAuditoria } from "./widgets/widget-tabla-auditoria";
-import { BudgetRuleWidget } from "@/components/budget-rule-widget";
+import { WidgetGastosCategoria } from "./widgets/widget-gastos-categoria";
+import { WidgetIngresosVsGastos } from "./widgets/widget-ingresos-vs-gastos";
 
 export type { ReportWidgetKey, ReportWidgetItem, ReportesBiProps };
 
-const STORAGE_KEY = "finpal_reportes_widgets_v1";
+const STORAGE_KEY = "finpal_reportes_widgets_v4";
 
 const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
+
+function getReportWidgetVisual(item: ReportWidgetItem): {
+  icon: typeof BarChart3;
+  colorClass: string;
+} {
+  if (item.id === "gastos_por_categoria") {
+    return { icon: Tag, colorClass: "kpi-icon-rose" };
+  }
+  switch (item.category) {
+    case "kpi":
+      return { icon: BarChart3, colorClass: "kpi-icon-emerald" };
+    case "grafico":
+      return { icon: LineChart, colorClass: "kpi-icon-blue" };
+    case "lista":
+    default:
+      return { icon: List, colorClass: "kpi-icon-violet" };
+  }
+}
 
 export function ReportesBiDashboard({
   prestamos,
@@ -70,11 +87,23 @@ export function ReportesBiDashboard({
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            const savedMap = new Map(parsed.map((item: ReportWidgetItem) => [item.id, item]));
-            return REPORT_WIDGETS_CATALOG.map((cat) => {
-              const s = savedMap.get(cat.id);
-              return s ? { ...cat, ...s } : cat;
-            });
+            const catalogMap = new Map(REPORT_WIDGETS_CATALOG.map((cat) => [cat.id, cat]));
+            const seen = new Set<ReportWidgetKey>();
+            const hydrated: ReportWidgetItem[] = [];
+            for (const item of parsed) {
+              if (!item || typeof item !== "object") continue;
+              const cat = catalogMap.get(item.id as ReportWidgetKey);
+              if (!cat || seen.has(cat.id)) continue;
+              seen.add(cat.id);
+              hydrated.push({
+                ...cat,
+                visible: typeof item.visible === "boolean" ? item.visible : cat.visible,
+              });
+            }
+            for (const cat of REPORT_WIDGETS_CATALOG) {
+              if (!seen.has(cat.id)) hydrated.push(cat);
+            }
+            return hydrated;
           }
         }
       } catch {
@@ -85,9 +114,49 @@ export function ReportesBiDashboard({
   });
 
   const [modalPersonalizar, setModalPersonalizar] = useState(false);
-  const [showConfirmLimpiar, setShowConfirmLimpiar] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [activeMobileWidgetId, setActiveMobileWidgetId] = useState<ReportWidgetKey | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
   const [draggedWidgetIndex, setDraggedWidgetIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [canDragIndex, setCanDragIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen && !activeMobileWidgetId) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (exportMenuOpen && !exportMenuRef.current?.contains(target)) {
+        setExportMenuOpen(false);
+      }
+      if (activeMobileWidgetId && !target.closest("[data-widget-card]")) {
+        setActiveMobileWidgetId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setExportMenuOpen(false);
+        setActiveMobileWidgetId(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown, { passive: true });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [exportMenuOpen, activeMobileWidgetId]);
+
+  useEffect(() => {
+    if (!modalPersonalizar) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModalPersonalizar(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [modalPersonalizar]);
 
   const saveWidgets = useCallback((newWidgets: ReportWidgetItem[]) => {
     setWidgets(newWidgets);
@@ -106,15 +175,19 @@ export function ReportesBiDashboard({
     e.dataTransfer.setData("text/plain", index.toString());
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    if (draggedWidgetIndex !== null && dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
   };
 
   const handleDrop = (e: React.DragEvent, targetIndex: number) => {
     e.preventDefault();
     if (draggedWidgetIndex === null || draggedWidgetIndex === targetIndex) {
       setDraggedWidgetIndex(null);
+      setDragOverIndex(null);
       setCanDragIndex(null);
       return;
     }
@@ -128,11 +201,13 @@ export function ReportesBiDashboard({
 
     saveWidgets([...newVisible, ...hidden]);
     setDraggedWidgetIndex(null);
+    setDragOverIndex(null);
     setCanDragIndex(null);
   };
 
   const handleDragEnd = () => {
     setDraggedWidgetIndex(null);
+    setDragOverIndex(null);
     setCanDragIndex(null);
   };
 
@@ -149,27 +224,11 @@ export function ReportesBiDashboard({
     saveWidgets([...newVisible, ...hidden]);
   };
 
-  const toggleWidgetWidth = (id: ReportWidgetKey) => {
-    const next = widgets.map((w) => {
-      if (w.id === id) {
-        return { ...w, colSpan: (w.colSpan === 12 ? 6 : 12) as 12 | 6 };
-      }
-      return w;
-    });
-    saveWidgets(next);
-  };
-
   const removeWidget = (id: ReportWidgetKey) => {
     const next = widgets.map((w) => (w.id === id ? { ...w, visible: false } : w));
     saveWidgets(next);
-    setSuccessNotice("Widget quitado del reporte");
-  };
-
-  const handleConfirmarLimpiar = () => {
-    const cleared = widgets.map((w) => ({ ...w, visible: false }));
-    saveWidgets(cleared);
-    setShowConfirmLimpiar(false);
-    setSuccessNotice("Tablero de reportes vaciado a lienzo en blanco");
+    setActiveMobileWidgetId(null);
+    setSuccessNotice("Indicador ocultado del reporte");
   };
 
   // ─── Custom Hook para Datos, Cálculos y Slicers Analíticos ────────────────
@@ -195,6 +254,8 @@ export function ReportesBiDashboard({
     portfolioHealth,
     topDebtors,
     liquidityByAccount,
+    expensesByCategory,
+    ingresosVsGastosMensuales,
   } = useReportesData({
     prestamos,
     pagos,
@@ -243,16 +304,22 @@ export function ReportesBiDashboard({
   };
 
   // ─── Enrutamiento de Contenido por Widget ──────────────────────────────────
-  const renderWidgetContent = (id: ReportWidgetKey, colSpan?: 12 | 6) => {
+  const renderWidgetContent = (id: ReportWidgetKey) => {
     switch (id) {
-      case "kpi_flujo":
-        return <WidgetKpiFlujo metrics={metrics} colSpan={colSpan} />;
-      case "kpi_cartera":
+      case "kpi_resumen":
+        return <WidgetKpiResumen metrics={metrics} />;
+      case "ingresos_vs_gastos":
         return (
-          <WidgetKpiCartera
-            metrics={metrics}
-            filteredPrestamos={filteredPrestamos}
-            colSpan={colSpan}
+          <WidgetIngresosVsGastos
+            data={ingresosVsGastosMensuales}
+            mounted={mounted}
+          />
+        );
+      case "gastos_por_categoria":
+        return (
+          <WidgetGastosCategoria
+            expensesByCategory={expensesByCategory}
+            totalGastos={metrics.totalGastos}
           />
         );
       case "chart_historico":
@@ -296,28 +363,6 @@ export function ReportesBiDashboard({
           <WidgetLiquidezCuentas
             liquidityByAccount={liquidityByAccount}
             totalLiquidez={metrics.totalLiquidez}
-          />
-        );
-      case "smart_insights":
-        return (
-          <WidgetSmartInsights
-            metrics={metrics}
-            topDebtors={topDebtors}
-            colSpan={colSpan}
-          />
-        );
-      case "regla_presupuesto":
-        return (
-          <BudgetRuleWidget
-            movimientos={movimientos}
-            pagos={pagos}
-          />
-        );
-      case "tabla_auditoria":
-        return (
-          <WidgetTablaAuditoria
-            prestamos={filteredPrestamos}
-            contactos={contactos}
           />
         );
       default:
@@ -393,151 +438,164 @@ export function ReportesBiDashboard({
           </p>
         </div>
 
-        {/* Action Buttons: Personalizar, Limpiar, Excel, CSV & Print */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap print:hidden">
+        {/* Action Buttons: solo Indicadores + menú Exportar en una sola línea */}
+        <div className="flex items-center gap-2 shrink-0 flex-nowrap print:hidden">
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer"
-            title="Configurar y añadir widgets al reporte"
+            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer whitespace-nowrap"
+            title="Configurar y añadir indicadores al reporte"
           >
-            <SlidersHorizontal className="w-4 h-4 text-primary" />
-            <span>Personalizar</span>
-            <span className="w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold flex items-center justify-center">
-              {visibleWidgets.length}
+            <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
+            <span>Indicadores</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold tabular-nums leading-none">
+              {visibleWidgets.length}/{widgets.length}
             </span>
           </button>
 
-          {visibleWidgets.length > 0 && (
+          <div ref={exportMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => setShowConfirmLimpiar(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-surface-container-low hover:bg-rose-500/10 border border-surface-container-high/60 transition-colors cursor-pointer"
-              title="Vaciar todos los widgets del tablero"
+              onClick={() => setExportMenuOpen((v) => !v)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap"
+              title="Exportar reporte"
             >
-              <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Limpiar tablero</span>
+              <Download className="w-4 h-4 shrink-0" />
+              <span>Exportar</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                  exportMenuOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {exportMenuOpen && (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 mt-1.5 w-48 rounded-2xl bg-surface-container-lowest border border-surface-container-high/80 shadow-xl p-1.5 z-40 space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportExcel();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportCsv();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>CSV (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      window.print();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-primary shrink-0" />
+                    <span>Imprimir / PDF</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* ─── Barra minimalista de filtros (estándar del sistema) ─────────── */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 print:hidden">
+        {/* Período en píldoras segmentadas */}
+        <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 bg-surface-container-low p-1 rounded-xl">
+          {(
+            [
+              { id: "todo", label: "Todo" },
+              { id: "anio", label: "Este año" },
+              { id: "90d", label: "90 días" },
+              { id: "30d", label: "30 días" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setPeriodo(t.id as PeriodoFilter)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer text-center ${
+                periodo === t.id
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Selects compactos + reset condicional */}
+        <div className="flex items-center gap-2 w-full lg:w-auto">
+          <select
+            value={estadoFilter}
+            onChange={(e) => setEstadoFilter(e.target.value as EstadoFilter)}
+            aria-label="Filtrar por estado de cartera"
+            className="h-9 flex-1 lg:flex-initial lg:w-44 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+          >
+            <option className="bg-surface text-on-surface" value="todos">Estado: Todos</option>
+            <option className="bg-surface text-on-surface" value="al_dia">Al día</option>
+            <option className="bg-surface text-on-surface" value="atrasado">Atrasados</option>
+            <option className="bg-surface text-on-surface" value="saldado">Saldados</option>
+          </select>
+
+          <select
+            value={contactoFilter}
+            onChange={(e) => setContactoFilter(e.target.value)}
+            aria-label="Filtrar por contacto"
+            className="h-9 flex-1 lg:flex-initial lg:w-44 pl-3 pr-8 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs font-medium text-on-surface focus:outline-none focus:border-primary cursor-pointer"
+          >
+            <option className="bg-surface text-on-surface" value="todos">Contactos: Todos</option>
+            {contactos.map((c) => (
+              <option className="bg-surface text-on-surface" key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+
+          {(periodo !== "todo" || estadoFilter !== "todos" || contactoFilter !== "todos") && (
+            <button
+              type="button"
+              onClick={() => {
+                setPeriodo("todo");
+                setEstadoFilter("todos");
+                setContactoFilter("todos");
+              }}
+              className="w-9 h-9 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 hover:bg-surface-container text-on-surface-variant hover:text-primary flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              title="Limpiar filtros"
+              aria-label="Limpiar filtros"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container transition-all cursor-pointer active:scale-[0.98]"
-            title="Descargar libro de trabajo completo en Excel"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span className="hidden sm:inline">Exportar Excel</span>
-            <span className="sm:hidden">Excel</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer"
-            title="Descargar resumen en formato CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-on-surface-variant" />
-            <span className="hidden sm:inline">CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer"
-            title="Imprimir o guardar reporte como PDF"
-          >
-            <Printer className="w-3.5 h-3.5 text-on-surface-variant" />
-            <span className="hidden sm:inline">PDF</span>
-          </button>
         </div>
-      </motion.div>
-
-      {/* ─── Interactive BI Slicers / Filters Ribbon ───────────────────────── */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.26, delay: 0.04 }}
-        className="bg-surface-container-lowest rounded-2xl p-4 border border-surface-container-high/70 shadow-2xs space-y-3.5 print:hidden"
-      >
-        <div className="flex items-center justify-between text-xs font-bold text-on-surface">
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-primary" />
-            <span>Filtros y Segmentación de Datos</span>
-          </div>
-          <span className="text-[11px] font-semibold text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-md">
-            {filteredPrestamos.length} créditos · {filteredPagos.length} cobros en vista
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {/* Período Slicer */}
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-              Período de análisis
-            </label>
-            <div className="grid grid-cols-4 gap-1 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/60">
-              {(
-                [
-                  { id: "todo", label: "Todo" },
-                  { id: "anio", label: "Este año" },
-                  { id: "90d", label: "90 días" },
-                  { id: "30d", label: "30 días" },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setPeriodo(t.id as PeriodoFilter)}
-                  className={`py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
-                    periodo === t.id
-                      ? "bg-primary text-on-primary shadow-2xs font-extrabold"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Estado de Préstamos Slicer */}
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-              Estado de cartera
-            </label>
-            <select
-              value={estadoFilter}
-              onChange={(e) => setEstadoFilter(e.target.value as EstadoFilter)}
-              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-on-surface text-xs font-semibold border border-surface-container-high/60 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-            >
-              <option className="bg-surface text-on-surface" value="todos">Todos los estados (al día, mora y saldados)</option>
-              <option className="bg-surface text-on-surface" value="al_dia">Solo al día (vigentes sin atraso)</option>
-              <option className="bg-surface text-on-surface" value="atrasado">Solo atrasados (en mora)</option>
-              <option className="bg-surface text-on-surface" value="saldado">Solo saldados (completados)</option>
-            </select>
-          </div>
-
-          {/* Contacto / Deudor Slicer */}
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-              Deudor / Contacto
-            </label>
-            <select
-              value={contactoFilter}
-              onChange={(e) => setContactoFilter(e.target.value)}
-              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-on-surface text-xs font-semibold border border-surface-container-high/60 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-            >
-              <option className="bg-surface text-on-surface" value="todos">Todos los deudores ({contactos.length})</option>
-              {contactos.map((c) => (
-                <option className="bg-surface text-on-surface" key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </motion.div>
+      </div>
 
       {/* ─── Lienzo Dinámico y Personalizable Estilo Looker Studio ───────── */}
       {visibleWidgets.length === 0 ? (
@@ -580,114 +638,92 @@ export function ReportesBiDashboard({
           </div>
         </motion.div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div className="flex flex-col gap-5">
           {visibleWidgets.map((widget, vIndex) => (
             <motion.div
               key={widget.id}
+              layout
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, delay: Math.min(vIndex * 0.05, 0.3), ease: "easeOut" }}
-              className={`flex flex-col min-w-0 ${
-                widget.colSpan === 12 ? "col-span-1 md:col-span-12" : "col-span-1 md:col-span-6"
-              }`}
+              transition={{ duration: 0.28, delay: Math.min(vIndex * 0.04, 0.25), ease: "easeOut" }}
+              className="flex flex-col min-w-0"
             >
               <div
+                data-widget-card={widget.id}
                 draggable={canDragIndex === vIndex}
                 onDragStart={(e) => handleDragStart(e, vIndex)}
-                onDragOver={(e) => handleDragOver(e)}
+                onDragOver={(e) => handleDragOver(e, vIndex)}
                 onDrop={(e) => handleDrop(e, vIndex)}
                 onDragEnd={handleDragEnd}
-                className={`transition-all duration-200 group flex flex-col min-w-0 h-full ${
-                  draggedWidgetIndex === vIndex ? "opacity-40 scale-[0.99]" : "opacity-100"
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a, button, input, select")) return;
+                  setActiveMobileWidgetId((prev) => (prev === widget.id ? null : widget.id));
+                }}
+                className={`relative transition-all duration-200 group flex flex-col min-w-0 ${
+                  draggedWidgetIndex === vIndex ? "opacity-45 scale-[0.99]" : "opacity-100"
+                } ${
+                  dragOverIndex === vIndex && draggedWidgetIndex !== vIndex
+                    ? "ring-2 ring-primary/40 rounded-2xl p-0.5"
+                    : activeMobileWidgetId === widget.id
+                    ? "ring-2 ring-primary/35 rounded-2xl md:ring-0"
+                    : ""
                 }`}
               >
-                {/* Barra de control superior del widget */}
-                <div className="print:hidden mb-2 flex items-center justify-between px-3 py-1.5 rounded-xl bg-surface-container-low/70 border border-surface-container-high/40 text-[11px] backdrop-blur-xs transition-opacity opacity-75 group-hover:opacity-100 min-w-0 gap-2">
-                  <div className="flex items-center gap-2 text-on-surface-variant min-w-0">
-                    {/* Handle Drag en Desktop: Solo al presionar y sostener este botón se habilita el arrastre */}
-                    <button
-                      type="button"
-                      onMouseDown={() => setCanDragIndex(vIndex)}
-                      onMouseUp={() => setCanDragIndex(null)}
-                      onTouchStart={() => setCanDragIndex(vIndex)}
-                      onTouchEnd={() => setCanDragIndex(null)}
-                      className="hidden md:inline-flex items-center gap-1 cursor-grab active:cursor-grabbing text-on-surface-variant hover:text-on-surface font-semibold select-none shrink-0 px-1 py-0.5 rounded hover:bg-surface-container-high/60 transition-colors"
-                      title="Mantén presionado para arrastrar y reordenar este widget"
-                    >
-                      <GripVertical className="w-3.5 h-3.5" />
-                      <span>Arrastrar</span>
-                    </button>
-
-                    {/* Botones de subir / bajar para Móvil y Desktop */}
-                    <div className="inline-flex items-center gap-0.5 bg-surface-container-high/40 rounded-lg p-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => moveWidget(vIndex, "up")}
-                        disabled={vIndex === 0}
-                        className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                        title="Mover widget hacia arriba"
-                        aria-label="Mover widget hacia arriba"
-                      >
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveWidget(vIndex, "down")}
-                        disabled={vIndex === visibleWidgets.length - 1}
-                        className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                        title="Mover widget hacia abajo"
-                        aria-label="Mover widget hacia abajo"
-                      >
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <span className="text-[10px] text-on-surface-variant/80 font-mono truncate">
-                      #{vIndex + 1} · {widget.label.split(":")[0]}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Botón cambiar ancho (12 columnas vs 6 columnas) */}
-                    <button
-                      type="button"
-                      onClick={() => toggleWidgetWidth(widget.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
-                      title={
-                        widget.colSpan === 12
-                          ? "Reducir a medio ancho (6 columnas)"
-                          : "Expandir a ancho completo (12 columnas)"
-                      }
-                    >
-                      {widget.colSpan === 12 ? (
-                        <>
-                          <Minimize2 className="w-3 h-3 text-primary" />
-                          <span className="hidden sm:inline">Medio ancho</span>
-                        </>
-                      ) : (
-                        <>
-                          <Maximize2 className="w-3 h-3 text-primary" />
-                          <span className="hidden sm:inline">Ancho completo</span>
-                        </>
-                      )}
-                    </button>
-
-                    {/* Botón quitar widget */}
-                    <button
-                      type="button"
-                      onClick={() => removeWidget(widget.id)}
-                      className="p-1 rounded-md text-on-surface-variant hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                      title="Quitar este widget del reporte"
-                      aria-label="Quitar este widget"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                {/* Píldora flotante: hover en desktop, clic/toque en el widget en móvil */}
+                <div
+                  className={`print:hidden flex absolute -top-3 left-1/2 -translate-x-1/2 z-10 items-center gap-0.5 h-6 px-1.5 rounded-full bg-surface-container-lowest/95 border border-surface-container-high shadow-sm text-on-surface-variant transition-opacity ${
+                    activeMobileWidgetId === widget.id
+                      ? "opacity-100 pointer-events-auto"
+                      : "opacity-0 pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:focus-within:opacity-100 md:focus-within:pointer-events-auto"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onMouseDown={() => setCanDragIndex(vIndex)}
+                    onMouseUp={() => setCanDragIndex(null)}
+                    onTouchStart={() => setCanDragIndex(vIndex)}
+                    onTouchEnd={() => setCanDragIndex(null)}
+                    className="hidden md:inline-flex items-center justify-center w-5 h-5 rounded-full cursor-grab active:cursor-grabbing hover:bg-surface-container hover:text-on-surface transition-colors"
+                    title="Arrastrar para reordenar"
+                    aria-label={`Arrastrar ${widget.label}`}
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveWidget(vIndex, "up")}
+                    disabled={vIndex === 0}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-container hover:text-on-surface disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Mover arriba"
+                    aria-label={`Mover ${widget.label} arriba`}
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveWidget(vIndex, "down")}
+                    disabled={vIndex === visibleWidgets.length - 1}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-container hover:text-on-surface disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Mover abajo"
+                    aria-label={`Mover ${widget.label} abajo`}
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-px h-3 bg-surface-container-high mx-0.5" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => removeWidget(widget.id)}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-rose-500/10 hover:text-rose-500 transition-colors cursor-pointer"
+                    title="Ocultar del reporte"
+                    aria-label={`Ocultar ${widget.label}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 </div>
 
                 {/* Render del contenido del widget */}
                 <div className="flex-1 w-full min-w-0">
-                  {renderWidgetContent(widget.id, widget.colSpan)}
+                  {renderWidgetContent(widget.id)}
                 </div>
               </div>
             </motion.div>
@@ -695,213 +731,155 @@ export function ReportesBiDashboard({
         </div>
       )}
 
-      {/* ─── Modal Confirmar Limpiar Todo (Protección contra toques involuntarios) ─── */}
-      {showConfirmLimpiar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-surface-container-lowest border border-surface-container-high rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading text-base font-bold text-on-surface">
-                ¿Limpiar todos los widgets del tablero?
-              </h3>
-              <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
-                Esta acción vaciará el tablero y dejará el lienzo en blanco para que puedas reconfigurarlo. No se eliminará ningún dato ni movimiento de tus préstamos ni cuentas.
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowConfirmLimpiar(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-on-surface bg-surface-container-low hover:bg-surface-container border border-surface-container-high/60 transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmarLimpiar}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-xs cursor-pointer active:scale-95"
-              >
-                Sí, limpiar tablero
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Modal Personalizar Tablero Looker Studio ─────────────────────── */}
-      {modalPersonalizar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-surface-container-lowest border border-surface-container-high rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-5 sm:p-6 border-b border-surface-container-high/60 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                  <SlidersHorizontal className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-heading text-lg font-bold text-on-surface">
-                    Personalizar Tablero de Reportes
-                  </h3>
-                  <p className="text-xs text-on-surface-variant mt-0.5">
-                    Activa los módulos que deseas ver y ajusta su ancho.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
+      {/* ─── Modal Selector Simplificado de Indicadores de Reportes ─── */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {modalPersonalizar && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
                 onClick={() => setModalPersonalizar(false)}
-                className="p-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Indicadores de reportes"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
+              transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+              className="bg-surface-container-lowest border-t sm:border border-surface-container-high/80 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl space-y-3.5 max-h-[85dvh] flex flex-col will-change-transform"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Handle visual móvil */}
+              <div className="flex justify-center sm:hidden -mt-1 -mb-1.5" aria-hidden="true">
+                <span className="w-10 h-1 rounded-full bg-outline-variant/60" />
+              </div>
 
-            {/* Acciones Rápidas / Presets */}
-            <div className="px-5 sm:px-6 py-3 bg-surface-container-low/50 border-b border-surface-container-high/40 flex items-center justify-between gap-2 flex-wrap text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-on-surface-variant font-semibold">Plantillas:</span>
+              {/* Header */}
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-surface-container-low">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </span>
+                  <h3 className="font-heading text-base font-bold text-on-surface truncate">
+                    Indicadores
+                  </h3>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary tabular-nums shrink-0">
+                    {visibleWidgets.length}/{widgets.length}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    const allOn = widgets.map((w) => ({ ...w, visible: true }));
-                    saveWidgets(allOn);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-medium transition-colors"
+                  onClick={() => setModalPersonalizar(false)}
+                  aria-label="Cerrar selector de indicadores"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
                 >
-                  Activar todo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const onlyCharts = widgets.map((w) => ({
-                      ...w,
-                      visible: w.category === "kpi" || w.category === "grafico",
-                    }));
-                    saveWidgets(onlyCharts);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-medium transition-colors"
-                >
-                  Solo KPIs & Gráficos
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allOff = widgets.map((w) => ({ ...w, visible: false }));
-                    saveWidgets(allOff);
-                  }}
-                  className="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-medium transition-colors"
-                >
-                  Desactivar todo
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <span className="text-[11px] font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                {visibleWidgets.length} de {widgets.length} visibles
-              </span>
-            </div>
+              {/* Lista compacta de widgets */}
+              <div className="space-y-1.5 overflow-y-auto overscroll-contain pr-0.5 flex-1">
+                {widgets.map((item) => {
+                  const visual = getReportWidgetVisual(item);
+                  const ItemIcon = visual.icon;
+                  const cleanLabel = item.label.replace(/^[^:]+:\s*/, "");
+                  const toggleItem = () => {
+                    saveWidgets(
+                      widgets.map((w) =>
+                        w.id === item.id ? { ...w, visible: !w.visible } : w
+                      )
+                    );
+                  };
 
-            {/* Lista de Widgets del Catálogo */}
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-3 flex-1">
-              {widgets.map((item) => {
-                const isChecked = item.visible;
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-3.5 sm:p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isChecked
-                        ? "bg-surface-container-lowest border-primary/40 shadow-2xs ring-1 ring-primary/20"
-                        : "bg-surface-container-low/40 border-surface-container-high/60 opacity-80"
-                    }`}
-                  >
-                    <label className="flex items-start gap-3 cursor-pointer select-none flex-1">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={(e) => {
-                          const updated = widgets.map((w) =>
-                            w.id === item.id ? { ...w, visible: e.target.checked } : w
-                          );
-                          saveWidgets(updated);
-                        }}
-                        className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary/20 cursor-pointer accent-primary"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-heading text-xs sm:text-sm font-bold text-on-surface">
-                            {item.label}
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={toggleItem}
+                      className={`p-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer select-none ${
+                        item.visible
+                          ? "bg-surface-container-lowest border-surface-container-high/80 hover:border-primary/35 shadow-2xs"
+                          : "bg-surface-container-low/40 border-dashed border-surface-container-high/60 opacity-70 hover:opacity-95"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${visual.colorClass}`}
+                        >
+                          <ItemIcon className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <span className="font-semibold text-xs sm:text-[13px] text-on-surface block truncate leading-snug">
+                            {cleanLabel}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-surface-container text-on-surface-variant uppercase tracking-wider">
-                            {item.category}
+                          <span className="text-[11px] text-on-surface-variant block line-clamp-1 leading-snug">
+                            {item.description}
                           </span>
                         </div>
-                        <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
-                          {item.description}
-                        </p>
                       </div>
-                    </label>
 
-                    {/* Selector de Ancho */}
-                    <div className="flex items-center gap-1.5 self-end sm:self-center pl-7 sm:pl-0 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          const updated = widgets.map((w) =>
-                            w.id === item.id ? { ...w, colSpan: 6 as 12 | 6 } : w
-                          );
-                          saveWidgets(updated);
+                        role="switch"
+                        aria-checked={item.visible}
+                        aria-label={`${item.visible ? "Ocultar" : "Mostrar"} ${cleanLabel}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleItem();
                         }}
-                        disabled={!isChecked}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                          item.colSpan === 6
-                            ? "bg-primary text-on-primary shadow-2xs"
-                            : "bg-surface-container text-on-surface-variant hover:text-on-surface disabled:opacity-40"
+                        className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                          item.visible ? "bg-primary" : "bg-surface-container-highest"
                         }`}
-                        title="Ocupa la mitad del ancho de la pantalla"
                       >
-                        6 cols (1/2)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const updated = widgets.map((w) =>
-                            w.id === item.id ? { ...w, colSpan: 12 as 12 | 6 } : w
-                          );
-                          saveWidgets(updated);
-                        }}
-                        disabled={!isChecked}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                          item.colSpan === 12
-                            ? "bg-primary text-on-primary shadow-2xs"
-                            : "bg-surface-container text-on-surface-variant hover:text-on-surface disabled:opacity-40"
-                        }`}
-                        title="Ocupa el ancho completo de la pantalla"
-                      >
-                        12 cols (Full)
+                        <span
+                          className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                            item.visible ? "translate-x-[18px]" : "translate-x-[3px]"
+                          }`}
+                        />
                       </button>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 sm:p-5 border-t border-surface-container-high/60 bg-surface-container-low/30 flex items-center justify-between shrink-0">
-              <span className="text-xs text-on-surface-variant font-medium">
-                Cambios guardados localmente
-              </span>
-              <button
-                type="button"
-                onClick={() => setModalPersonalizar(false)}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container transition-all cursor-pointer active:scale-95"
-              >
-                Listo
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {/* Pie simplificado */}
+              <div className="pt-2.5 border-t border-surface-container-low flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => saveWidgets(widgets.map((w) => ({ ...w, visible: true })))}
+                    className="h-7 px-2.5 rounded-full bg-surface-container-low hover:bg-primary/10 text-primary text-[11px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveWidgets(widgets.map((w) => ({ ...w, visible: false })))}
+                    className="h-7 px-2.5 rounded-full bg-surface-container-low hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Ocultar
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModalPersonalizar(false)}
+                  className="h-8 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors cursor-pointer"
+                >
+                  Listo
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>,
+          document.body
+        )}
 
       {/* ─── Pie de Reporte Formal para Impresión / PDF ───────── */}
       <div className="hidden print:block mt-8 pt-4 border-t-2 border-slate-300 text-[10px] text-slate-500">
