@@ -15,6 +15,8 @@ import type { PeriodoFilter, EstadoFilter, ChartType } from "./types";
 import type { TopDebtorItem } from "./widgets/widget-top-deudores";
 import type { PortfolioHealthItem } from "./widgets/widget-chart-salud";
 import type { AccountLiquidityItem } from "./widgets/widget-liquidez-cuentas";
+import type { ExpenseCategoryItem } from "./widgets/widget-gastos-categoria";
+import type { IngresoGastoMensualItem } from "./widgets/widget-ingresos-vs-gastos";
 
 export interface UseReportesDataProps {
   prestamos: Prestamo[];
@@ -605,6 +607,76 @@ export function useReportesData({
       }));
   }, [cuentas, getAccountColor]);
 
+  // ─── Datos de Lista: Gastos por Categoría ─────────────────────────────────
+  const expensesByCategory = useMemo<ExpenseCategoryItem[]>(() => {
+    const map = new Map<string, { total: number; count: number }>();
+    let totalAll = 0;
+
+    for (const m of filteredMovimientos) {
+      if (m.tipo !== "gasto") continue;
+      const amt = Math.max(0, Number(m.monto || 0));
+      if (amt <= 0) continue;
+      const catNombre = rel(m.categorias)?.nombre?.trim() || "Sin categoría";
+      const prev = map.get(catNombre) ?? { total: 0, count: 0 };
+      prev.total += amt;
+      prev.count += 1;
+      map.set(catNombre, prev);
+      totalAll += amt;
+    }
+
+    return Array.from(map.entries())
+      .map(([nombre, data]) => ({
+        nombre,
+        total: data.total,
+        count: data.count,
+        pct: totalAll > 0 ? (data.total / totalAll) * 100 : 0,
+      }))
+      .sort((a, b) => b.total - a.total)
+      .map((item, index) => ({
+        ...item,
+        color: getAccountColor(index),
+      }));
+  }, [filteredMovimientos, getAccountColor]);
+
+  // ─── Datos de Gráfico: Ingresos vs Gastos Mensuales ───────────────────────
+  const ingresosVsGastosMensuales = useMemo<IngresoGastoMensualItem[]>(() => {
+    const map = new Map<string, { ingresos: number; gastos: number }>();
+
+    for (const m of filteredMovimientos) {
+      const dateStr = m.ocurrido_en || m.created_at;
+      if (!dateStr) continue;
+      const d = parseLocalDate(dateStr);
+      if (isNaN(d.getTime()) || d.getTime() === 0) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const amt = Math.max(0, Number(m.monto || 0));
+      if (amt <= 0) continue;
+      const prev = map.get(key) ?? { ingresos: 0, gastos: 0 };
+      if (m.tipo === "ingreso" || m.tipo === "pago_prestamo") {
+        prev.ingresos += amt;
+      } else if (m.tipo === "gasto") {
+        prev.gastos += amt;
+      } else {
+        continue;
+      }
+      map.set(key, prev);
+    }
+
+    const monthShort = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-6)
+      .map(([key, val]) => {
+        const [yearStr, monthStr] = key.split("-");
+        const monthIdx = Math.max(0, Math.min(11, Number(monthStr) - 1));
+        return {
+          periodo: `${monthShort[monthIdx]} ${yearStr.slice(2)}`,
+          ingresos: Number(val.ingresos.toFixed(2)),
+          gastos: Number(val.gastos.toFixed(2)),
+          balance: Number((val.ingresos - val.gastos).toFixed(2)),
+        };
+      });
+  }, [filteredMovimientos]);
+
   // Mapeo de contactos para búsquedas rápidas
   const contactMap = useMemo(() => new Map(contactos.map((c) => [c.id, c])), [contactos]);
 
@@ -637,6 +709,8 @@ export function useReportesData({
     portfolioHealth,
     topDebtors,
     liquidityByAccount,
+    expensesByCategory,
+    ingresosVsGastosMensuales,
     contactMap,
   };
 }
