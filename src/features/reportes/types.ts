@@ -33,105 +33,78 @@ export type EstadoFilter = "todos" | "al_dia" | "atrasado" | "saldado";
 export type ChartType = "area" | "bar";
 
 export type ReportWidgetKey =
-  | "kpi_flujo"
-  | "kpi_cartera"
+  | "kpi_resumen"
+  | "ingresos_vs_gastos"
+  | "gastos_por_categoria"
+  | "liquidez_cuentas"
   | "chart_historico"
   | "flujo_neto_esperado"
   | "chart_salud"
-  | "top_deudores"
-  | "liquidez_cuentas"
-  | "smart_insights"
-  | "tabla_auditoria"
-  | "regla_presupuesto";
+  | "top_deudores";
 
 export interface ReportWidgetItem {
   id: ReportWidgetKey;
   label: string;
-  category: "kpi" | "grafico" | "lista" | "tabla" | "insights";
+  category: "kpi" | "grafico" | "lista";
   description: string;
-  colSpan: 12 | 6; // 12 = Ancho completo, 6 = Medio ancho
   visible: boolean;
 }
 
 export const REPORT_WIDGETS_CATALOG: ReportWidgetItem[] = [
   {
-    id: "kpi_flujo",
-    label: "Scorecards: Flujo Operativo & Resultados",
+    id: "kpi_resumen",
+    label: "Resumen Financiero",
     category: "kpi",
-    description: "Ingresos totales, gastos de bitácora, margen neto superávit/déficit y liquidez bancaria.",
-    colSpan: 12,
-    visible: false,
+    description: "Liquidez, balance neto, saldo por cobrar e intereses en 4 indicadores clave.",
+    visible: true,
   },
   {
-    id: "kpi_cartera",
-    label: "Scorecards: Cartera & Rendimiento",
-    category: "kpi",
-    description: "Capital colocado, capital devuelto con barra de progreso, intereses cobrados y cartera en mora.",
-    colSpan: 12,
-    visible: false,
+    id: "ingresos_vs_gastos",
+    label: "Ingresos vs Gastos Mensuales",
+    category: "grafico",
+    description: "Comparativa de entradas y salidas en los últimos meses con balance neto.",
+    visible: true,
+  },
+  {
+    id: "gastos_por_categoria",
+    label: "Gastos por Categoría",
+    category: "lista",
+    description: "Distribución de tus salidas por categoría con porcentaje y barra de proporción.",
+    visible: true,
+  },
+  {
+    id: "liquidez_cuentas",
+    label: "Liquidez por Cuenta",
+    category: "lista",
+    description: "Ubicación del dinero disponible por bancos, billeteras móviles y efectivo.",
+    visible: true,
   },
   {
     id: "chart_historico",
-    label: "Gráfico: Evolución Histórica de Cobros",
+    label: "Evolución Histórica de Cobros",
     category: "grafico",
-    description: "Serie temporal continua o de barras con desglose de capital amortizado e interés mensual.",
-    colSpan: 6,
+    description: "Capital amortizado e intereses cobrados mes a mes en área o barras.",
     visible: false,
   },
   {
     id: "flujo_neto_esperado",
-    label: "Gráfico: Flujo Neto y Proyección Mensual",
+    label: "Proyección de Cobros",
     category: "grafico",
-    description: "Timeline día a día con selector de mes para ubicar vencimientos contractuales y cobros reales.",
-    colSpan: 6,
+    description: "Timeline diario del mes y proyección de los próximos 6 meses.",
     visible: false,
   },
   {
     id: "chart_salud",
-    label: "Gráfico: Composición y Salud de Cartera",
+    label: "Salud de Cartera",
     category: "grafico",
-    description: "Gráfico de dona con porcentaje de cumplimiento y créditos al día, atrasados y saldados.",
-    colSpan: 6,
+    description: "Porcentaje de cumplimiento y créditos al día, atrasados y saldados.",
     visible: false,
   },
   {
     id: "top_deudores",
-    label: "Lista: Top 5 Deudores por Saldo Pendiente",
+    label: "Top 5 Deudores",
     category: "lista",
-    description: "Concentración del riesgo de capital adeudado por contacto con desempate inteligente.",
-    colSpan: 6,
+    description: "Concentración de saldo pendiente por contacto con desempate automático.",
     visible: false,
-  },
-  {
-    id: "liquidez_cuentas",
-    label: "Lista: Distribución de Liquidez por Cuenta",
-    category: "lista",
-    description: "Ubicación del dinero disponible por bancos, billeteras móviles y cajas de efectivo.",
-    colSpan: 6,
-    visible: false,
-  },
-  {
-    id: "smart_insights",
-    label: "Inteligencia: Insights y Diagnóstico Ejecutivo",
-    category: "insights",
-    description: "4 tarjetas inteligentes de análisis automático de riesgo, morosidad y balances.",
-    colSpan: 12,
-    visible: false,
-  },
-  {
-    id: "tabla_auditoria",
-    label: "Tabla: Matriz Detallada de Cartera",
-    category: "tabla",
-    description: "Explorador completo de préstamos, tasa, progreso devuelto, estados y exportación a Excel.",
-    colSpan: 12,
-    visible: false,
-  },
-  {
-    id: "regla_presupuesto",
-    label: "Regla de Presupuesto (50/30/20 ó 60/20/20)",
-    category: "insights",
-    description: "Distribución analítica mensual de ingresos en necesidades, deseos y ahorro.",
-    colSpan: 12,
-    visible: true,
   },
 ];

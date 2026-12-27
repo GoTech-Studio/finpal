@@ -66,59 +66,23 @@ export function WidgetFlujoNeto({
   const [tipoProyeccion, setTipoProyeccion] = useState<"mes" | "semestre">("mes");
 
   return (
-    <div className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col justify-between h-full min-w-0">
+    <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between h-full min-w-0">
       <div className="min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-surface-container-low mb-3 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono truncate">
-              Flujo Neto Esperado
+        <div className="px-4 py-3 bg-gradient-to-r from-teal-500/[0.08] via-teal-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl kpi-icon-teal flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
             </span>
-            {tipoProyeccion === "mes" ? (
-              <div className="inline-flex items-center bg-surface-container-low px-1.5 py-0.5 rounded-lg border border-surface-container-high/70 text-xs shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setProyeccionMesOffset((prev) => prev - 1)}
-                  className="p-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded transition-colors"
-                  title="Mes anterior"
-                  aria-label="Mes anterior"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-[11px] font-bold text-on-surface px-1.5 min-w-[95px] text-center select-none font-mono">
-                  {mesActualNombre} {targetYear}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setProyeccionMesOffset((prev) => prev + 1)}
-                  className="p-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded transition-colors"
-                  title="Mes siguiente"
-                  aria-label="Mes siguiente"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-                {proyeccionMesOffset !== 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setProyeccionMesOffset(0)}
-                    className="text-[9px] font-bold badge-emerald px-1.5 py-0.5 ml-0.5 rounded transition-all"
-                    title="Volver al mes actual"
-                  >
-                    Hoy
-                  </button>
-                )}
-              </div>
-            ) : (
-              <span className="text-[11px] font-bold text-on-surface-variant font-mono bg-surface-container-low px-2 py-0.5 rounded-md border border-surface-container-high/60 shrink-0">
-                Próx. 6 Meses
-              </span>
-            )}
+            <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+              Proyección
+            </h2>
           </div>
 
-          <div className="flex items-center bg-surface-container-high/60 p-0.5 rounded-lg border border-surface-container-high shrink-0 self-start sm:self-auto">
+          <div className="flex items-center bg-surface-container-low p-0.5 rounded-lg border border-surface-container-high/60 shrink-0">
             <button
               type="button"
               onClick={() => setTipoProyeccion("mes")}
-              className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition-all ${
+              className={`px-2 py-0.5 text-[10px] font-bold rounded-md whitespace-nowrap transition-all cursor-pointer ${
                 tipoProyeccion === "mes"
                   ? "bg-primary text-on-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -129,7 +93,7 @@ export function WidgetFlujoNeto({
             <button
               type="button"
               onClick={() => setTipoProyeccion("semestre")}
-              className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition-all ${
+              className={`px-2 py-0.5 text-[10px] font-bold rounded-md whitespace-nowrap transition-all cursor-pointer ${
                 tipoProyeccion === "semestre"
                   ? "bg-primary text-on-primary shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -140,7 +104,49 @@ export function WidgetFlujoNeto({
           </div>
         </div>
 
-        <div className="flex items-baseline justify-between gap-2 mt-2 min-w-0">
+        <div className="px-4 sm:px-5 pt-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2.5 min-w-0">
+          {tipoProyeccion === "mes" ? (
+            <div className="inline-flex items-center bg-surface-container-low px-1.5 py-0.5 rounded-lg border border-surface-container-high/70 text-xs shrink-0">
+              <button
+                type="button"
+                onClick={() => setProyeccionMesOffset((prev) => prev - 1)}
+                className="p-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded transition-colors cursor-pointer"
+                title="Mes anterior"
+                aria-label="Mes anterior"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-[11px] font-bold text-on-surface px-1.5 min-w-[92px] text-center select-none font-mono whitespace-nowrap">
+                {mesActualNombre} {targetYear}
+              </span>
+              <button
+                type="button"
+                onClick={() => setProyeccionMesOffset((prev) => prev + 1)}
+                className="p-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded transition-colors cursor-pointer"
+                title="Mes siguiente"
+                aria-label="Mes siguiente"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              {proyeccionMesOffset !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => setProyeccionMesOffset(0)}
+                  className="text-[9px] font-bold badge-emerald px-1.5 py-0.5 ml-0.5 rounded transition-all cursor-pointer"
+                  title="Volver al mes actual"
+                >
+                  Hoy
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300 font-mono bg-teal-500/15 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+              Próx. 6 Meses
+            </span>
+          )}
+        </div>
+        <div className="flex items-baseline justify-between gap-2 min-w-0">
           <div className="flex items-baseline gap-2 min-w-0">
             <span className="font-heading text-xl sm:text-2xl lg:text-3xl font-extrabold text-on-surface tracking-tight truncate">
               {money(flujoNetoData.totalFlujoEsperado)}
@@ -297,9 +303,10 @@ export function WidgetFlujoNeto({
             </ResponsiveContainer>
           )}
         </div>
+        </div>
       </div>
 
-      <div className="mt-3 pt-3 border-t border-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] sm:text-xs text-on-surface-variant min-w-0">
+      <div className="mt-3 px-4 sm:px-5 py-3 border-t border-surface-container-low bg-surface-container-low/25 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] sm:text-xs text-on-surface-variant min-w-0">
         <span className="truncate">
           Capital Devuelto: <b className="text-on-surface font-semibold">{money(flujoNetoData.capitalDevuelto)}</b>
         </span>

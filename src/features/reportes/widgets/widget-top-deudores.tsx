@@ -18,28 +18,34 @@ export function WidgetTopDeudores({
   totalSaldoPendiente: number;
 }) {
   return (
-    <div className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 border border-surface-container-high/70 shadow-2xs h-full flex flex-col justify-between min-w-0">
-      <div className="flex items-center justify-between pb-3 border-b border-surface-container-low mb-3 min-w-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Users className="w-4 h-4 text-primary shrink-0" />
-            <h2 className="font-heading text-base font-bold text-on-surface truncate">
-              Top 5 Deudores por Saldo Pendiente
+    <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden h-full flex flex-col min-w-0">
+      <div className="px-4 py-3 bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl kpi-icon-amber flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+              Top 5 Deudores
             </h2>
+            <p className="hidden sm:block text-[11px] text-on-surface-variant truncate">
+              Concentración de saldo pendiente por contacto.
+            </p>
           </div>
-          <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
-            Concentración del riesgo de capital adeudado por contacto.
-          </p>
         </div>
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono tabular-nums whitespace-nowrap shrink-0">
+          {money(totalSaldoPendiente)}
+        </span>
       </div>
 
-      <div className="space-y-3.5 pt-1 min-w-0">
+      <div className="p-4 sm:p-5 flex-1 min-w-0">
         {topDebtors.length === 0 ? (
           <div className="text-center py-8 text-xs text-on-surface-variant">
             No hay saldos pendientes en el período seleccionado. ¡Excelente salud de cartera!
           </div>
         ) : (
-          topDebtors.map((d, index) => {
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+          {topDebtors.map((d, index) => {
             const maxBalance = topDebtors[0]?.saldo || 1;
             const ratio = Math.min(100, (d.saldo / maxBalance) * 100);
             const isTiedWithPrevious =
@@ -109,7 +115,8 @@ export function WidgetTopDeudores({
                 </div>
               </div>
             );
-          })
+          })}
+          </div>
         )}
       </div>
     </div>

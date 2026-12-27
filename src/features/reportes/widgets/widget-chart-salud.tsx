@@ -22,19 +22,29 @@ export function WidgetChartSalud({
   mounted: boolean;
 }) {
   return (
-    <div className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 border border-surface-container-high/70 shadow-2xs flex flex-col justify-between h-full min-w-0">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 pb-2 border-b border-surface-container-low min-w-0">
-          <PieIcon className="w-4 h-4 text-primary shrink-0" />
-          <h2 className="font-heading text-base font-bold text-on-surface truncate">
-            Composición de Cartera
-          </h2>
+    <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden flex flex-col justify-between h-full min-w-0">
+      <div className="px-4 py-3 bg-gradient-to-r from-blue-500/[0.08] via-blue-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl kpi-icon-blue flex items-center justify-center shrink-0">
+            <PieIcon className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+              Salud de Cartera
+            </h2>
+            <p className="hidden sm:block text-[11px] text-on-surface-variant truncate">
+              Distribución de capital según estado de cobro.
+            </p>
+          </div>
         </div>
-        <p className="text-[11px] text-on-surface-variant mt-1 truncate">
-          Distribución de capital colocado según estado de cobro.
-        </p>
+        {portfolioHealth.length > 0 && (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 font-mono tabular-nums whitespace-nowrap shrink-0">
+            {(100 - moraRate).toFixed(0)}% al día
+          </span>
+        )}
       </div>
 
+      <div className="p-4 sm:p-5 flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
       <div className="w-full h-56 relative flex items-center justify-center my-auto">
         {!mounted ? (
           <div className="text-xs text-on-surface-variant">Cargando gráfico...</div>
@@ -87,7 +97,7 @@ export function WidgetChartSalud({
         )}
       </div>
 
-      <div className="space-y-2 pt-2 border-t border-surface-container-low min-w-0">
+      <div className="space-y-3 md:border-l md:border-surface-container-low md:pl-6 min-w-0">
         {portfolioHealth.map((item) => (
           <div key={item.name} className="flex items-center justify-between gap-2 text-xs min-w-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -103,6 +113,7 @@ export function WidgetChartSalud({
             </div>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

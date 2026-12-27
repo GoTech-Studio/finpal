@@ -33,48 +33,50 @@ export function WidgetChartHistorico({
   const [chartType, setChartType] = useState<ChartType>("area");
 
   return (
-    <div className="bg-surface-container-lowest h-full rounded-2xl p-4 sm:p-5 border border-surface-container-high/70 shadow-2xs flex flex-col min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-surface-container-low min-w-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <BarChart3 className="w-4 h-4 text-primary shrink-0" />
-            <h2 className="font-heading text-base font-bold text-on-surface truncate">
-              Evolución Histórica de Cobros
+    <div className="bg-surface-container-lowest h-full rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden flex flex-col min-w-0">
+      <div className="px-4 py-3 bg-gradient-to-r from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl kpi-icon-emerald flex items-center justify-center shrink-0">
+            <BarChart3 className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+              Histórico de Cobros
             </h2>
+            <p className="hidden sm:block text-[11px] text-on-surface-variant truncate">
+              Desglose de capital pagado vs. intereses percibidos.
+            </p>
           </div>
-          <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
-            Desglose de capital pagado vs. intereses percibidos en cada período.
-          </p>
         </div>
 
         {/* Toggle Área / Barras */}
-        <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl self-start sm:self-auto">
+        <div className="flex items-center gap-0.5 bg-surface-container-low p-0.5 rounded-xl shrink-0">
           <button
             type="button"
             onClick={() => setChartType("area")}
-            className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-all cursor-pointer ${
               chartType === "area"
                 ? "bg-surface-container-lowest text-primary shadow-xs font-bold"
                 : "text-on-surface-variant hover:text-on-surface"
             }`}
           >
-            Área continua
+            Área
           </button>
           <button
             type="button"
             onClick={() => setChartType("bar")}
-            className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-all cursor-pointer ${
               chartType === "bar"
                 ? "bg-surface-container-lowest text-primary shadow-xs font-bold"
                 : "text-on-surface-variant hover:text-on-surface"
             }`}
           >
-            Barras agrupadas
+            Barras
           </button>
         </div>
       </div>
 
-      <div className="w-full h-72 sm:h-80 pt-2">
+      <div className="w-full h-72 sm:h-80 p-4 sm:p-5">
         {!mounted ? (
           <div className="w-full h-full flex items-center justify-center text-xs text-on-surface-variant">
             Cargando gráfico analítico...

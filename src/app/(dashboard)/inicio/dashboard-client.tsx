@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowRight,
   BadgeCheck,
@@ -48,6 +49,7 @@ import {
   Wallet,
   BarChart3,
   TrendingUp,
+  GripVertical,
 } from "lucide-react";
 import {
   useDashboard,
@@ -189,6 +191,7 @@ export default function DashboardClient({
             openModal={(m, preset) => openModal(m, preset)}
             onOpenKardex={(id) => setKardexPrestamoId(id)}
             onVerNota={handleVerNota}
+            setSuccessNotice={setSuccessNotice}
           />
         )}
         {page === "contactos" && (
@@ -536,24 +539,117 @@ interface WidgetItem {
   visible: boolean;
 }
 
-const DEFAULT_WIDGETS: WidgetItem[] = [
-  { id: "kpis", label: "Métricas generales (KPIs)", description: "Total en cuentas, Por cobrar, Saldado e Intereses", visible: true },
-  { id: "regla_presupuesto", label: "Regla de finanzas (50/30/20 ó 60/20/20)", description: "Distribución de ingresos en necesidades, deseos y ahorro", visible: true },
-  { id: "prestamos", label: "Deudores y préstamos recientes", description: "Tabla y tarjetas con estado de abonos y vencimientos", visible: true },
-  { id: "movimientos", label: "Movimientos recientes", description: "Últimas transacciones registradas en el espacio", visible: true },
-  { id: "cuentas", label: "Resumen de cuentas de dinero", description: "Visualización rápida de tus cuentas y fondos", visible: false },
+const ACCOUNT_WIDGET_COLORS = [
+  "#006948",
+  "#0284c7",
+  "#7c3aed",
+  "#f59e0b",
+  "#0d9488",
+  "#e11d48",
 ];
+
+const WIDGET_VISUALS: Record<WidgetKey, { icon: typeof BarChart3; colorClass: string }> = {
+  kpis: { icon: BarChart3, colorClass: "kpi-icon-emerald" },
+  regla_presupuesto: { icon: Scale, colorClass: "kpi-icon-teal" },
+  prestamos: { icon: HandCoins, colorClass: "kpi-icon-amber" },
+  movimientos: { icon: ArrowLeftRight, colorClass: "kpi-icon-blue" },
+  cuentas: { icon: WalletCards, colorClass: "kpi-icon-violet" },
+};
+
+function getDefaultWidgets(tipoEspacio: TipoEspacio = "mixto"): WidgetItem[] {
+  const kpiDescription =
+    tipoEspacio === "personal"
+      ? "Total en cuentas, ingresos, gastos y balance del mes"
+      : tipoEspacio === "prestamos"
+      ? "Liquidez, por cobrar, ya cobrado e interés cobrado"
+      : "Liquidez, ingresos, gastos del mes y saldo por cobrar";
+
+  return [
+    { id: "kpis", label: "Métricas generales (KPIs)", description: kpiDescription, visible: true },
+    {
+      id: "regla_presupuesto",
+      label: "Regla de presupuesto",
+      description: "Distribución 50/30/20 o 60/20/20 de tus ingresos",
+      visible: true,
+    },
+    {
+      id: "prestamos",
+      label: "Préstamos activos",
+      description: "Estado de abonos, cobro rápido y próximos vencimientos",
+      visible: true,
+    },
+    {
+      id: "movimientos",
+      label: "Movimientos recientes",
+      description: "Últimos ingresos, gastos y transferencias registradas",
+      visible: true,
+    },
+    {
+      id: "cuentas",
+      label: "Resumen de cuentas",
+      description: "Saldo disponible y vista rápida de tus cuentas de dinero",
+      visible: false,
+    },
+  ];
+}
+
+function hydrateWidgets(saved: unknown, tipoEspacio: TipoEspacio = "mixto"): WidgetItem[] {
+  const defaults = getDefaultWidgets(tipoEspacio);
+  if (!Array.isArray(saved)) return defaults;
+
+  const defaultsMap = new Map(defaults.map((w) => [w.id, w]));
+  const result: WidgetItem[] = [];
+  const seen = new Set<WidgetKey>();
+
+  for (const raw of saved) {
+    if (!raw || typeof raw !== "object") continue;
+    const obj = raw as { id?: unknown; visible?: unknown };
+    const id = obj.id as WidgetKey;
+    const def = defaultsMap.get(id);
+    if (!def || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      ...def,
+      visible: typeof obj.visible === "boolean" ? obj.visible : def.visible,
+    });
+  }
+
+  for (const def of defaults) {
+    if (!seen.has(def.id)) {
+      result.push(def);
+    }
+  }
+
+  return result;
+}
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 function ModalPersonalizarDashboard({
   widgets,
+  tipoEspacio,
+  prestamosCount = 0,
   onSave,
   onClose,
 }: {
   widgets: WidgetItem[];
+  tipoEspacio: TipoEspacio;
+  prestamosCount?: number;
   onSave: (newWidgets: WidgetItem[]) => void;
   onClose: () => void;
 }) {
-  const [items, setItems] = useState<WidgetItem[]>(widgets);
+  const [items, setItems] = useState<WidgetItem[]>(() => hydrateWidgets(widgets, tipoEspacio));
+  const activeCount = items.filter((item) => item.visible).length;
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const toggleVisible = (id: WidgetKey) => {
     setItems((prev) =>
@@ -564,10 +660,12 @@ function ModalPersonalizarDashboard({
   const move = (index: number, direction: "up" | "down") => {
     const target = direction === "up" ? index - 1 : index + 1;
     if (target < 0 || target >= items.length) return;
-    const copy = [...items];
-    const [removed] = copy.splice(index, 1);
-    copy.splice(target, 0, removed);
-    setItems(copy);
+    setItems((prev) => {
+      const copy = [...prev];
+      const [removed] = copy.splice(index, 1);
+      copy.splice(target, 0, removed);
+      return copy;
+    });
   };
 
   const handleApply = () => {
@@ -581,117 +679,181 @@ function ModalPersonalizarDashboard({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 10 }}
-        transition={{ type: "spring", stiffness: 380, damping: 28 }}
-        className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Personalizar indicadores del panel"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 24 }}
+        transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+        className="bg-surface-container-lowest border-t sm:border border-surface-container-high/80 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6 shadow-2xl space-y-4 max-h-[88dvh] flex flex-col will-change-transform"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Handle visual móvil */}
+        <div className="flex justify-center sm:hidden -mt-1 -mb-2" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-outline-variant/60" />
+        </div>
+
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-surface-container-low">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Sliders className="w-5 h-5" />
+              <Sliders className="w-4.5 h-4.5" />
             </span>
-            <div>
-              <h2 className="font-heading text-lg font-bold text-on-surface">Personalizar panel</h2>
-              <p className="text-xs text-on-surface-variant">Elige qué tarjetas ver y su orden en tu inicio.</p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface leading-tight">
+                  Personalizar indicadores
+                </h2>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary tabular-nums">
+                  {activeCount} de {items.length} activos
+                </span>
+              </div>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Activa, oculta o reordena los bloques de tu inicio.
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            aria-label="Cerrar personalización"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        <div className="space-y-2 overflow-y-auto pr-1 flex-1">
-          {items.map((item, index) => (
-            <div
-              key={item.id}
-              className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                item.visible
-                  ? "bg-surface-container-lowest border-surface-container-high/80 shadow-2xs"
-                  : "bg-surface-container-low/40 border-dashed border-surface-container-high/50 opacity-60"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <input
-                  type="checkbox"
-                  id={`widget-${item.id}`}
-                  checked={item.visible}
-                  onChange={() => toggleVisible(item.id)}
-                  className="w-4 h-4 rounded text-primary border-surface-container-high focus:ring-primary cursor-pointer"
-                />
-                <label htmlFor={`widget-${item.id}`} className="cursor-pointer min-w-0">
-                  <span className="font-semibold text-xs text-on-surface block truncate">{item.label}</span>
-                  <span className="text-[11px] text-on-surface-variant block truncate">{item.description}</span>
-                </label>
-              </div>
+        <div className="space-y-2 overflow-y-auto overscroll-contain pr-0.5 flex-1">
+          {items.map((item, index) => {
+            const visual = WIDGET_VISUALS[item.id];
+            const ItemIcon = visual.icon;
+            const showPersonalHint =
+              tipoEspacio === "personal" && prestamosCount === 0 && item.id === "prestamos";
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => move(index, "up")}
-                  disabled={index === 0}
-                  className="p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
-                  title="Mover arriba"
+            return (
+              <div
+                key={item.id}
+                onClick={() => toggleVisible(item.id)}
+                className={`p-3 sm:p-3.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer select-none ${
+                  item.visible
+                    ? "bg-surface-container-lowest border-surface-container-high/80 hover:border-primary/35 shadow-2xs"
+                    : "bg-surface-container-low/40 border-dashed border-surface-container-high/60 opacity-75 hover:opacity-95"
+                }`}
+              >
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${visual.colorClass}`}
+                  >
+                    <ItemIcon className="w-4.5 h-4.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="font-bold text-xs sm:text-[13px] text-on-surface block leading-snug">
+                      {item.label}
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant block leading-snug line-clamp-2 mt-0.5">
+                      {item.description}
+                    </span>
+                    {showPersonalHint && (
+                      <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-container text-on-surface-variant">
+                        Visible al registrar préstamos
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <ChevronUp className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => move(index, "down")}
-                  disabled={index === items.length - 1}
-                  className="p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
-                  title="Mover abajo"
-                >
-                  <ChevronDown className="w-4 h-4" />
-                </button>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => move(index, "up")}
+                      disabled={index === 0}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      title="Mover arriba"
+                      aria-label={`Mover ${item.label} arriba`}
+                    >
+                      <ChevronUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => move(index, "down")}
+                      disabled={index === items.length - 1}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      title="Mover abajo"
+                      aria-label={`Mover ${item.label} abajo`}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={item.visible}
+                    aria-label={`${item.visible ? "Ocultar" : "Mostrar"} ${item.label}`}
+                    onClick={() => toggleVisible(item.id)}
+                    className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                      item.visible ? "bg-primary" : "bg-surface-container-highest"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                        item.visible ? "translate-x-[18px]" : "translate-x-[3px]"
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        <div className="pt-2 border-t border-surface-container-low flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="pt-3 border-t border-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setItems((prev) => prev.map((w) => ({ ...w, visible: true })))}
-              className="text-[11px] text-primary hover:underline font-medium cursor-pointer"
+              className="h-7 px-2.5 rounded-full bg-surface-container-low hover:bg-primary/10 text-primary text-[11px] font-semibold transition-colors cursor-pointer"
             >
-              Mostrar todos
+              Todos
             </button>
-            <span className="text-on-surface-variant/40">·</span>
             <button
               type="button"
               onClick={() => setItems((prev) => prev.map((w) => ({ ...w, visible: false })))}
-              className="text-[11px] text-on-surface-variant hover:text-on-surface font-medium cursor-pointer"
+              className="h-7 px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-[11px] font-semibold transition-colors cursor-pointer"
             >
-              Limpiar panel
+              Ocultar
             </button>
-            <span className="text-on-surface-variant/40">·</span>
             <button
               type="button"
-              onClick={() => setItems(DEFAULT_WIDGETS)}
-              className="text-[11px] text-on-surface-variant hover:text-on-surface font-medium cursor-pointer"
+              onClick={() => setItems(getDefaultWidgets(tipoEspacio))}
+              className="h-7 px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-[11px] font-semibold transition-colors cursor-pointer"
             >
               Por defecto
             </button>
           </div>
-          <button
-            type="button"
-            onClick={handleApply}
-            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            Guardar cambios
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 sm:flex-initial h-9 px-3.5 rounded-xl border border-surface-container-high/80 text-on-surface-variant hover:text-on-surface hover:bg-surface-container text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleApply}
+              className="flex-1 sm:flex-initial h-9 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              Guardar cambios
+            </button>
+          </div>
         </div>
       </motion.div>
     </motion.div>
@@ -708,45 +870,138 @@ function DashboardView({
   openModal,
   onOpenKardex,
   onVerNota,
+  setSuccessNotice,
 }: {
   cuentas: Cuenta[];
   prestamos: Prestamo[];
   movimientos: Movimiento[];
   totals: ReturnType<typeof Object.assign>;
   openModal: (
-    m: "loan" | "payment" | "movement",
+    m: "loan" | "payment" | "movement" | "account",
     preset?: { loanId?: string; contactId?: string; movementType?: "ingreso" | "gasto" | "transferencia" | "ajuste" },
   ) => void;
   onOpenKardex: (loanId: string) => void;
   onVerNota: (titulo: string, subtitulo?: string, texto?: string | null) => void;
+  setSuccessNotice: (msg: string | null) => void;
 }) {
   const { tipoEspacio, zonaHoraria } = useEspacio();
+  const mounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
   const [widgets, setWidgets] = useState<WidgetItem[]>(() => {
     try {
       const saved = localStorage.getItem("finpal_dashboard_widgets_v1");
       if (saved) {
-        const parsed: WidgetItem[] = JSON.parse(saved);
-        const missing = DEFAULT_WIDGETS.filter((dw) => !parsed.some((pw) => pw.id === dw.id));
-        if (missing.length > 0) {
-          return [...parsed, ...missing];
-        }
-        return parsed;
+        return hydrateWidgets(JSON.parse(saved), tipoEspacio);
       }
     } catch {}
-    return DEFAULT_WIDGETS;
+    return getDefaultWidgets(tipoEspacio);
   });
   const [modalPersonalizar, setModalPersonalizar] = useState(false);
+  const [activeMobileWidgetId, setActiveMobileWidgetId] = useState<WidgetKey | null>(null);
+  const [draggedWidgetIndex, setDraggedWidgetIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [canDragIndex, setCanDragIndex] = useState<number | null>(null);
 
-  const saveWidgets = (newWidgets: WidgetItem[]) => {
-    setWidgets(newWidgets);
-    try {
-      localStorage.setItem("finpal_dashboard_widgets_v1", JSON.stringify(newWidgets));
-    } catch {}
-  };
+  useEffect(() => {
+    if (!activeMobileWidgetId) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest("[data-widget-card]")) {
+        setActiveMobileWidgetId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveMobileWidgetId(null);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown, { passive: true });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [activeMobileWidgetId]);
+
+  const hydratedWidgets = useMemo(
+    () => hydrateWidgets(widgets, tipoEspacio),
+    [widgets, tipoEspacio]
+  );
+
+  const saveWidgets = useCallback(
+    (newWidgets: WidgetItem[]) => {
+      const clean = hydrateWidgets(newWidgets, tipoEspacio);
+      setWidgets(clean);
+      try {
+        localStorage.setItem("finpal_dashboard_widgets_v1", JSON.stringify(clean));
+      } catch {}
+    },
+    [tipoEspacio]
+  );
 
   const upcoming = prestamos.filter((p) => p.estado !== "pagado").slice(0, 6);
   const prestamosToShow = upcoming.length > 0 ? upcoming : prestamos.slice(0, 6);
-  const visibleWidgets = widgets.filter((w) => w.visible);
+  const visibleWidgets = useMemo(
+    () => hydratedWidgets.filter((w) => w.visible),
+    [hydratedWidgets]
+  );
+  const renderedWidgets = useMemo(
+    () =>
+      visibleWidgets.filter(
+        (w) => !(w.id === "prestamos" && tipoEspacio === "personal" && prestamos.length === 0)
+      ),
+    [visibleWidgets, tipoEspacio, prestamos.length]
+  );
+
+  const reorderRenderedWidgets = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || toIndex < 0 || toIndex >= renderedWidgets.length) return;
+    const renderedIds = new Set(renderedWidgets.map((w) => w.id));
+    const reordered = [...renderedWidgets];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
+    const others = hydratedWidgets.filter((w) => !renderedIds.has(w.id));
+    saveWidgets([...reordered, ...others]);
+  };
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedWidgetIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (draggedWidgetIndex !== null && dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedWidgetIndex !== null && draggedWidgetIndex !== targetIndex) {
+      reorderRenderedWidgets(draggedWidgetIndex, targetIndex);
+    }
+    setDraggedWidgetIndex(null);
+    setDragOverIndex(null);
+    setCanDragIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedWidgetIndex(null);
+    setDragOverIndex(null);
+    setCanDragIndex(null);
+  };
+
+  const moveWidget = (vIndex: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? vIndex - 1 : vIndex + 1;
+    reorderRenderedWidgets(vIndex, targetIndex);
+  };
+
+  const removeWidget = (id: WidgetKey) => {
+    saveWidgets(hydratedWidgets.map((w) => (w.id === id ? { ...w, visible: false } : w)));
+    setActiveMobileWidgetId(null);
+    setSuccessNotice("Indicador ocultado del inicio");
+  };
 
   const currentMonthPrefix = getLocalDateString(new Date(), zonaHoraria).slice(0, 7);
   const { ingresosMes, gastosMes, balanceMes } = useMemo(() => {
@@ -835,17 +1090,23 @@ function DashboardView({
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
-            title="Personalizar panel"
-            aria-label="Personalizar panel"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
+            title="Personalizar indicadores del panel"
+            aria-label="Personalizar indicadores del panel"
           >
-            <Sliders className="w-4 h-4" />
+            <Sliders className="w-4 h-4 shrink-0" />
+            <span className="hidden xl:inline text-xs font-semibold">Indicadores</span>
+            {visibleWidgets.length < hydratedWidgets.length && (
+              <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold tabular-nums leading-none">
+                {visibleWidgets.length}/{hydratedWidgets.length}
+              </span>
+            )}
           </button>
         </div>
       </motion.div>
 
       {/* Si el usuario desactivó todas las tarjetas, mostrar canvas limpio */}
-      {visibleWidgets.length === 0 ? (
+      {renderedWidgets.length === 0 ? (
         <div className="bg-surface-container-lowest border-2 border-dashed border-surface-container-high/80 rounded-3xl p-8 sm:p-14 text-center max-w-xl mx-auto my-6 space-y-4 shadow-2xs">
           <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-2xs">
             <Sparkles className="w-7 h-7" />
@@ -853,7 +1114,7 @@ function DashboardView({
           <div className="space-y-1.5">
             <h3 className="font-heading text-lg sm:text-xl font-bold text-on-surface">Tu panel está despejado</h3>
             <p className="text-xs sm:text-sm text-on-surface-variant max-w-sm mx-auto leading-relaxed">
-              Diseña tu propio inicio agregando únicamente las tarjetas y reportes que desees ver día a día.
+              Diseña tu propio inicio agregando únicamente los indicadores y reportes que desees ver día a día.
             </p>
           </div>
           <button
@@ -862,387 +1123,706 @@ function DashboardView({
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all cursor-pointer"
           >
             <Sliders className="w-4 h-4" />
-            <span>Añadir tarjetas al panel</span>
+            <span>Añadir indicadores al panel</span>
           </button>
         </div>
       ) : (
-        /* Renderizado dinámico de widgets */
-        widgets.filter((w) => w.visible).map((w) => {
-          if (w.id === "kpis") {
-            const kpiCards =
-              tipoEspacio === "personal"
-                ? [
-                    {
-                      label: "Total en cuentas",
-                      value: totals.available,
-                      icon: WalletCards,
-                      colorClass: "kpi-icon-emerald",
-                      sub: "Liquidez disponible",
-                    },
-                    {
-                      label: "Ingresos del mes",
-                      value: ingresosMes,
-                      icon: ArrowDownLeft,
-                      colorClass: "kpi-icon-teal",
-                      sub: "Entradas registradas",
-                    },
-                    {
-                      label: "Gastos del mes",
-                      value: gastosMes,
-                      icon: ArrowUpRight,
-                      colorClass: "kpi-icon-amber",
-                      sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
-                    },
-                    {
-                      label: "Balance del mes",
-                      value: balanceMes,
-                      icon: Scale,
-                      colorClass: "kpi-icon-blue",
-                      sub: balanceMes >= 0 ? "Superávit / Ahorro neto" : "Déficit del mes",
-                    },
-                  ]
-                : tipoEspacio === "mixto"
-                ? [
-                    {
-                      label: "Total en cuentas",
-                      value: totals.available,
-                      icon: WalletCards,
-                      colorClass: "kpi-icon-emerald",
-                      sub: "Liquidez disponible",
-                    },
-                    {
-                      label: "Ingresos del mes",
-                      value: ingresosMes,
-                      icon: ArrowDownLeft,
-                      colorClass: "kpi-icon-teal",
-                      sub: `Balance mes: ${money(balanceMes)}`,
-                    },
-                    {
-                      label: "Gastos del mes",
-                      value: gastosMes,
-                      icon: ArrowUpRight,
-                      colorClass: "kpi-icon-blue",
-                      sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
-                    },
-                    {
-                      label: "Por cobrar",
-                      value: totals.pending,
-                      icon: HandCoins,
-                      colorClass: "kpi-icon-amber",
-                      sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "activo" : "activos"} · ${money(totals.interestPaid ?? 0)} int.`,
-                    },
-                  ]
-                : [
-                    {
-                      label: "Total en cuentas",
-                      value: totals.available,
-                      icon: WalletCards,
-                      colorClass: "kpi-icon-emerald",
-                      sub: "Liquidez disponible",
-                    },
-                    {
-                      label: "Por cobrar",
-                      value: totals.pending,
-                      icon: HandCoins,
-                      colorClass: "kpi-icon-amber",
-                      sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "préstamo activo" : "préstamos activos"}`,
-                    },
-                    {
-                      label: "Ya cobrado",
-                      value: totals.collected,
-                      icon: BadgeCheck,
-                      colorClass: "kpi-icon-teal",
-                      sub: `${totals.paidLoansCount} saldado${totals.paidLoansCount !== 1 ? "s" : ""}`,
-                    },
-                    {
-                      label: "Interés cobrado",
-                      value: totals.interestPaid,
-                      icon: Percent,
-                      colorClass: "kpi-icon-blue",
-                      sub: "Rendimiento acumulado",
-                    },
-                  ];
+        /* Renderizado dinámico y reordenable de widgets (ancho completo + píldora flotante) */
+        <div className="flex flex-col gap-5">
+          {renderedWidgets.map((w, vIndex) => {
+            const renderContent = () => {
+              if (w.id === "kpis") {
+                const kpiCards: Array<{
+                  label: string;
+                  value: number;
+                  icon: typeof WalletCards;
+                  colorClass: string;
+                  cardTint: string;
+                  valueClass: string;
+                  subClass: string;
+                  sub: string;
+                  href: string;
+                  prefix?: string;
+                }> =
+                  tipoEspacio === "personal"
+                    ? [
+                        {
+                          label: "En cuentas",
+                          value: totals.available,
+                          icon: WalletCards,
+                          colorClass: "kpi-icon-emerald",
+                          cardTint: "from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent hover:border-emerald-500/45",
+                          valueClass: "text-on-surface",
+                          subClass: "text-emerald-700 dark:text-emerald-400",
+                          sub: "Liquidez disponible",
+                          href: "/cuentas",
+                        },
+                        {
+                          label: "Ingresos mes",
+                          value: ingresosMes,
+                          icon: ArrowDownLeft,
+                          colorClass: "kpi-icon-teal",
+                          cardTint: "from-teal-500/[0.08] via-teal-500/[0.02] to-transparent hover:border-teal-500/45",
+                          valueClass: "text-emerald-700 dark:text-emerald-400",
+                          subClass: "text-on-surface-variant",
+                          sub: "Entradas registradas",
+                          href: "/movimientos",
+                        },
+                        {
+                          label: "Gastos mes",
+                          value: gastosMes,
+                          icon: ArrowUpRight,
+                          colorClass: "kpi-icon-rose",
+                          cardTint: "from-rose-500/[0.08] via-rose-500/[0.02] to-transparent hover:border-rose-500/45",
+                          valueClass: "text-rose-600 dark:text-rose-400",
+                          subClass: "text-on-surface-variant",
+                          sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
+                          href: "/movimientos",
+                        },
+                        {
+                          label: "Balance mes",
+                          value: balanceMes,
+                          icon: Scale,
+                          colorClass: "kpi-icon-blue",
+                          cardTint: "from-blue-500/[0.08] via-blue-500/[0.02] to-transparent hover:border-blue-500/45",
+                          valueClass: balanceMes >= 0 ? "text-primary" : "text-rose-600 dark:text-rose-400",
+                          subClass: balanceMes >= 0 ? "text-primary font-semibold" : "text-rose-600 dark:text-rose-400 font-semibold",
+                          sub: balanceMes >= 0 ? "Superávit neto" : "Déficit del mes",
+                          href: "/movimientos",
+                          prefix: balanceMes >= 0 ? "+" : "",
+                        },
+                      ]
+                    : tipoEspacio === "mixto"
+                    ? [
+                        {
+                          label: "En cuentas",
+                          value: totals.available,
+                          icon: WalletCards,
+                          colorClass: "kpi-icon-emerald",
+                          cardTint: "from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent hover:border-emerald-500/45",
+                          valueClass: "text-on-surface",
+                          subClass: "text-emerald-700 dark:text-emerald-400",
+                          sub: "Liquidez disponible",
+                          href: "/cuentas",
+                        },
+                        {
+                          label: "Ingresos mes",
+                          value: ingresosMes,
+                          icon: ArrowDownLeft,
+                          colorClass: "kpi-icon-teal",
+                          cardTint: "from-teal-500/[0.08] via-teal-500/[0.02] to-transparent hover:border-teal-500/45",
+                          valueClass: "text-emerald-700 dark:text-emerald-400",
+                          subClass: balanceMes >= 0 ? "text-primary" : "text-rose-600 dark:text-rose-400",
+                          sub: `Balance: ${balanceMes >= 0 ? "+" : ""}${money(balanceMes)}`,
+                          href: "/movimientos",
+                        },
+                        {
+                          label: "Gastos mes",
+                          value: gastosMes,
+                          icon: ArrowUpRight,
+                          colorClass: "kpi-icon-rose",
+                          cardTint: "from-rose-500/[0.08] via-rose-500/[0.02] to-transparent hover:border-rose-500/45",
+                          valueClass: "text-rose-600 dark:text-rose-400",
+                          subClass: "text-on-surface-variant",
+                          sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
+                          href: "/movimientos",
+                        },
+                        {
+                          label: "Por cobrar",
+                          value: totals.pending,
+                          icon: HandCoins,
+                          colorClass: "kpi-icon-amber",
+                          cardTint: "from-amber-500/[0.08] via-amber-500/[0.02] to-transparent hover:border-amber-500/45",
+                          valueClass: "text-on-surface",
+                          subClass: "text-amber-600 dark:text-amber-400 font-semibold",
+                          sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "activo" : "activos"} · ${money(totals.interestPaid ?? 0)} int.`,
+                          href: "/prestamos",
+                        },
+                      ]
+                    : [
+                        {
+                          label: "En cuentas",
+                          value: totals.available,
+                          icon: WalletCards,
+                          colorClass: "kpi-icon-emerald",
+                          cardTint: "from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent hover:border-emerald-500/45",
+                          valueClass: "text-on-surface",
+                          subClass: "text-emerald-700 dark:text-emerald-400",
+                          sub: "Liquidez disponible",
+                          href: "/cuentas",
+                        },
+                        {
+                          label: "Por cobrar",
+                          value: totals.pending,
+                          icon: HandCoins,
+                          colorClass: "kpi-icon-amber",
+                          cardTint: "from-amber-500/[0.08] via-amber-500/[0.02] to-transparent hover:border-amber-500/45",
+                          valueClass: "text-on-surface",
+                          subClass: "text-amber-600 dark:text-amber-400 font-semibold",
+                          sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "préstamo activo" : "préstamos activos"}`,
+                          href: "/prestamos",
+                        },
+                        {
+                          label: "Ya cobrado",
+                          value: totals.collected,
+                          icon: BadgeCheck,
+                          colorClass: "kpi-icon-teal",
+                          cardTint: "from-teal-500/[0.08] via-teal-500/[0.02] to-transparent hover:border-teal-500/45",
+                          valueClass: "text-emerald-700 dark:text-emerald-400",
+                          subClass: "text-on-surface-variant",
+                          sub: `${totals.paidLoansCount} saldado${totals.paidLoansCount !== 1 ? "s" : ""}`,
+                          href: "/pagos",
+                        },
+                        {
+                          label: "Intereses",
+                          value: totals.interestPaid,
+                          icon: Percent,
+                          colorClass: "kpi-icon-blue",
+                          cardTint: "from-blue-500/[0.08] via-blue-500/[0.02] to-transparent hover:border-blue-500/45",
+                          valueClass: "text-primary",
+                          subClass: "text-blue-600 dark:text-blue-400 font-semibold",
+                          sub: "Rendimiento acumulado",
+                          href: "/pagos",
+                        },
+                      ];
 
-            return (
-              <div key={w.id} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {kpiCards.map((kpi, i) => {
-                  const Ic = kpi.icon;
-                  return (
-                    <motion.div
-                      className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 border border-surface-container-high/80 hover:border-primary/30 transition-colors flex flex-col justify-between gap-2.5"
-                      key={kpi.label}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.03 }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-on-surface-variant truncate">
-                          {kpi.label}
-                        </span>
-                        <Ic className="w-4 h-4 text-primary/75 shrink-0" />
-                      </div>
-                      <div>
-                        <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums truncate">
-                          {money(kpi.value)}
-                        </div>
-                        <p className="mt-1 text-[11px] text-outline truncate tabular-nums">
-                          {kpi.sub}
-                        </p>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            );
-          }
-
-          if (w.id === "regla_presupuesto") {
-            return (
-              <BudgetRuleWidget
-                key={w.id}
-                movimientos={movimientos}
-                compact
-              />
-            );
-          }
-
-          if (w.id === "prestamos") {
-            if (tipoEspacio === "personal" && prestamos.length === 0) {
-              return null;
-            }
-            return (
-              <section key={w.id} className="space-y-3">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="font-heading text-base font-bold text-on-surface tracking-tight truncate">
-                      Préstamos activos
-                    </h2>
-                    <span className="text-xs font-mono text-outline tabular-nums">
-                      ({prestamos.length})
-                    </span>
-                  </div>
-                  <Link
-                    href="/prestamos"
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Ver todos</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-
-                {prestamos.length === 0 ? (
-                  <div className="rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h4 className="font-heading text-sm font-bold text-on-surface">
-                        Aún no tienes préstamos registrados
-                      </h4>
-                      <p className="text-xs text-on-surface-variant mt-0.5">
-                        Registra un préstamo o venta en cuotas para seguir fechas de cobro e intereses.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openModal("loan")}
-                      className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Nuevo préstamo</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y divide-surface-container-low">
-                    {prestamosToShow.map((p) => {
-                      const contactoNombre = rel(p.contactos)?.nombre ?? "—";
-                      const balance = loanBalance(p);
-                      const principal = Number(p.monto_principal) || 0;
-                      const isLate = p.estado === "atrasado";
-                      const isPaid = p.estado === "pagado";
-                      const dueText = p.vence_hoy
-                        ? "Vence hoy"
-                        : isLate
-                        ? `Atraso ${p.dias_atraso}d`
-                        : p.fecha_proximo_pago
-                        ? formatDateEs(p.fecha_proximo_pago)
-                        : `Día ${p.dia_pago}`;
-
+                return (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {kpiCards.map((kpi, i) => {
+                      const Ic = kpi.icon;
                       return (
-                        <div
-                          key={p.id}
-                          onClick={() => onOpenKardex(p.id)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onOpenKardex(p.id);
-                            }
-                          }}
-                          className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors cursor-pointer group"
+                        <motion.div
+                          key={kpi.label}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.03 }}
+                          className="min-w-0"
                         >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <ContactAvatar
-                              name={contactoNombre}
-                              size={36}
-                              className="rounded-full shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <p className="font-semibold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
-                                  {contactoNombre}
-                                </p>
-                                {isLate && (
-                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-atrasado shrink-0">
-                                    <span className="safari-dot-red" aria-hidden="true" />
-                                    Atraso
-                                  </span>
-                                )}
-                                {p.vence_hoy && !isLate && (
-                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-amber shrink-0">
-                                    <span className="safari-dot-amber" aria-hidden="true" />
-                                    Hoy
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                                {p.nombre} · <span className={isLate ? "text-error font-medium" : ""}>{dueText}</span>
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                            <div className="text-right">
-                              <p className="font-mono text-sm font-bold text-on-surface tabular-nums">
-                                {money(balance > 0 ? balance : principal)}
-                              </p>
-                              <p className="text-[11px] text-outline hidden sm:block">
-                                {isPaid ? "Saldado" : p.cobra_interes ? `+${p.tasa_interes_mensual}% mes` : "Sin interés"}
-                              </p>
-                            </div>
-                            {!isPaid && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openModal("payment", { loanId: p.id });
-                                }}
-                                className="h-8 px-3 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                          <Link
+                            href={kpi.href}
+                            className={`group bg-surface-container-lowest bg-gradient-to-br ${kpi.cardTint} rounded-2xl p-3.5 sm:p-5 border border-surface-container-high/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5 h-full`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap truncate">
+                                {kpi.label}
+                              </span>
+                              <span
+                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${kpi.colorClass}`}
                               >
-                                Cobrar
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                                <Ic className="w-4 h-4" />
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <div
+                                className={`font-heading text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums truncate ${kpi.valueClass}`}
+                              >
+                                {kpi.prefix ?? ""}
+                                {money(kpi.value)}
+                              </div>
+                              <p className={`mt-1 text-[11px] truncate tabular-nums ${kpi.subClass}`}>
+                                {kpi.sub}
+                              </p>
+                            </div>
+                          </Link>
+                        </motion.div>
                       );
                     })}
                   </div>
-                )}
-              </section>
-            );
-          }
+                );
+              }
 
-          if (w.id === "movimientos" && movimientos.length > 0) {
-            return (
-              <section key={w.id} className="space-y-3">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
-                    Movimientos recientes
-                  </h2>
-                  <Link
-                    href="/movimientos"
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Ver todos</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+              if (w.id === "regla_presupuesto") {
+                return (
+                  <BudgetRuleWidget
+                    movimientos={movimientos}
+                    compact
+                  />
+                );
+              }
 
-                <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y divide-surface-container-low">
-                  {movimientos.slice(0, 5).map((m) => {
-                    const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
-                      || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
-                    const badge = getTipoMovimientoBadge(m.tipo, m.ajuste_sentido);
-                    const cuentaNombre = (Array.isArray(m.cuentas_dinero)
-                      ? (m.cuentas_dinero[0] as unknown as { nombre?: string })?.nombre
-                      : (m.cuentas_dinero as unknown as { nombre?: string })?.nombre) ?? "—";
-                    return (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-container-low/50 transition-colors"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            isPositive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                          }`}>
-                            {isPositive ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-on-surface truncate">
-                              {fixSpanishEncoding(m.descripcion || badge.label)}
-                            </p>
-                            <p className="text-xs text-on-surface-variant truncate">
-                              {formatDateEs(m.ocurrido_en)} · {cuentaNombre}
-                            </p>
-                          </div>
-                        </div>
-                        <span className={`font-mono text-sm font-bold shrink-0 whitespace-nowrap tabular-nums ${
-                          isPositive ? "text-primary" : "text-rose-600 dark:text-rose-400"
-                        }`}>
-                          {isPositive ? "+" : "−"}{money(Number(m.monto))}
+              if (w.id === "prestamos") {
+                return (
+                  <section className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xs overflow-hidden">
+                    <div className="px-4 py-3 bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-xl kpi-icon-amber flex items-center justify-center shrink-0">
+                          <HandCoins className="w-4 h-4" />
                         </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface tracking-tight truncate">
+                            Préstamos activos
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
+                            {prestamos.length}
+                          </span>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          }
-
-          if (w.id === "cuentas" && cuentas.length > 0) {
-            return (
-              <section key={w.id} className="space-y-3">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
-                    Cuentas
-                  </h2>
-                  <Link
-                    href="/cuentas"
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Ver todas</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-                <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-surface-container-low grid grid-cols-1 sm:grid-cols-3">
-                  {cuentas.slice(0, 3).map((c) => (
-                    <div key={c.id} className="p-4 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-sm text-on-surface truncate">{c.nombre}</p>
-                        <span className="text-[11px] text-outline capitalize">{c.tipo}</span>
-                      </div>
-                      <p className="font-mono text-sm font-bold text-primary tabular-nums shrink-0">
-                        {money(c.saldo)}
-                      </p>
+                      <Link
+                        href="/prestamos"
+                        className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>Ver todos</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
-                  ))}
+
+                    {prestamos.length === 0 ? (
+                      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <h4 className="font-heading text-sm font-bold text-on-surface">
+                            Aún no tienes préstamos registrados
+                          </h4>
+                          <p className="text-xs text-on-surface-variant mt-0.5">
+                            Registra un préstamo o venta en cuotas para seguir fechas de cobro e intereses.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openModal("loan")}
+                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Nuevo préstamo</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-surface-container-low">
+                        {prestamosToShow.map((p) => {
+                          const contactoNombre = rel(p.contactos)?.nombre ?? "—";
+                          const balance = loanBalance(p);
+                          const principal = Number(p.monto_principal) || 0;
+                          const paidCapital = Number(p.monto_capital_pagado) || 0;
+                          const pctPaid =
+                            principal > 0 ? Math.min(100, Math.round((paidCapital / principal) * 100)) : 0;
+                          const isLate = p.estado === "atrasado";
+                          const isPaid = p.estado === "pagado";
+                          const barColor = isPaid
+                            ? "bg-emerald-500"
+                            : isLate
+                            ? "bg-rose-500"
+                            : "bg-primary";
+                          const dueText = p.vence_hoy
+                            ? "Vence hoy"
+                            : isLate
+                            ? `Atraso ${p.dias_atraso}d`
+                            : p.fecha_proximo_pago
+                            ? formatDateEs(p.fecha_proximo_pago)
+                            : `Día ${p.dia_pago}`;
+
+                          return (
+                            <div
+                              key={p.id}
+                              onClick={() => onOpenKardex(p.id)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  onOpenKardex(p.id);
+                                }
+                              }}
+                              className="flex flex-col gap-2 px-3.5 sm:px-4 py-3 sm:py-3.5 hover:bg-surface-container-low/50 transition-colors cursor-pointer group"
+                            >
+                              <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                  <ContactAvatar
+                                    name={contactoNombre}
+                                    size={36}
+                                    className="rounded-full shrink-0"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <p className="font-semibold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                                        {contactoNombre}
+                                      </p>
+                                      {isLate && (
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-atrasado shrink-0">
+                                          <span className="safari-dot-red" aria-hidden="true" />
+                                          Atraso
+                                        </span>
+                                      )}
+                                      {p.vence_hoy && !isLate && (
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold badge-amber shrink-0">
+                                          <span className="safari-dot-amber" aria-hidden="true" />
+                                          Hoy
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-on-surface-variant truncate mt-0.5">
+                                      {p.nombre} · <span className={isLate ? "text-error font-medium" : ""}>{dueText}</span>
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                  <div className="text-right">
+                                    <p className="font-mono text-sm font-extrabold text-on-surface tabular-nums">
+                                      {money(balance > 0 ? balance : principal)}
+                                    </p>
+                                    <p className="text-[11px] text-outline hidden sm:block">
+                                      {isPaid ? "Saldado" : p.cobra_interes ? `+${p.tasa_interes_mensual}% mes` : "Sin interés"}
+                                    </p>
+                                  </div>
+                                  {!isPaid && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openModal("payment", { loanId: p.id });
+                                      }}
+                                      className="h-8 px-2.5 sm:px-3 rounded-lg bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                                    >
+                                      Cobrar
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Barra fina de progreso de amortización */}
+                              <div className="flex items-center gap-2.5 pl-12">
+                                <div className="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                                    style={{ width: `${pctPaid}%` }}
+                                  />
+                                </div>
+                                <span className="text-[10px] font-mono font-semibold text-on-surface-variant tabular-nums shrink-0">
+                                  {pctPaid}%
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              }
+
+              if (w.id === "movimientos") {
+                return (
+                  <section className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xs overflow-hidden">
+                    <div className="px-4 py-3 bg-gradient-to-r from-blue-500/[0.08] via-blue-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-xl kpi-icon-blue flex items-center justify-center shrink-0">
+                          <ArrowLeftRight className="w-4 h-4" />
+                        </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface tracking-tight truncate">
+                            Movimientos recientes
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 tabular-nums shrink-0">
+                            {movimientos.length}
+                          </span>
+                        </div>
+                      </div>
+                      <Link
+                        href="/movimientos"
+                        className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>Ver todos</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    {movimientos.length === 0 ? (
+                      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <h4 className="font-heading text-sm font-bold text-on-surface">
+                            Aún no tienes movimientos registrados
+                          </h4>
+                          <p className="text-xs text-on-surface-variant mt-0.5">
+                            Registra un ingreso, gasto o transferencia para seguir tu flujo de caja.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openModal("movement")}
+                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Nuevo movimiento</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-surface-container-low">
+                        {movimientos.slice(0, 5).map((m) => {
+                          const isPositive = ["ingreso", "pago_prestamo", "transferencia_entrada"].includes(m.tipo)
+                            || (m.tipo === "ajuste" && m.ajuste_sentido === "sumar");
+                          const badge = getTipoMovimientoBadge(m.tipo, m.ajuste_sentido);
+                          const cuentaNombre = (Array.isArray(m.cuentas_dinero)
+                            ? (m.cuentas_dinero[0] as unknown as { nombre?: string })?.nombre
+                            : (m.cuentas_dinero as unknown as { nombre?: string })?.nombre) ?? "—";
+                          return (
+                            <div
+                              key={m.id}
+                              className="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 hover:bg-surface-container-low/50 transition-colors"
+                            >
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div
+                                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                    isPositive ? "kpi-icon-emerald" : "kpi-icon-rose"
+                                  }`}
+                                >
+                                  {isPositive ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <p className="text-sm font-semibold text-on-surface truncate">
+                                      {fixSpanishEncoding(m.descripcion || badge.label)}
+                                    </p>
+                                    <span
+                                      className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${badge.badgeClass}`}
+                                    >
+                                      {badge.label}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-on-surface-variant truncate">
+                                    {formatDateEs(m.ocurrido_en)} · {cuentaNombre}
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`font-mono text-sm font-extrabold shrink-0 whitespace-nowrap tabular-nums ${
+                                  isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                                }`}
+                              >
+                                {isPositive ? "+" : "−"}{money(Number(m.monto))}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              }
+
+              if (w.id === "cuentas") {
+                const totalLiquidez = Number(totals.available) || 0;
+                return (
+                  <section className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xs overflow-hidden">
+                    <div className="px-4 py-3 bg-gradient-to-r from-violet-500/[0.08] via-violet-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-xl kpi-icon-violet flex items-center justify-center shrink-0">
+                          <WalletCards className="w-4 h-4" />
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface tracking-tight truncate">
+                            Cuentas
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 tabular-nums shrink-0">
+                            {money(totalLiquidez)}
+                          </span>
+                        </div>
+                      </div>
+                      <Link
+                        href="/cuentas"
+                        className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>Ver todas</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    {cuentas.length === 0 ? (
+                      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <h4 className="font-heading text-sm font-bold text-on-surface">
+                            Aún no tienes cuentas registradas
+                          </h4>
+                          <p className="text-xs text-on-surface-variant mt-0.5">
+                            Crea una cuenta de efectivo, banco o billetera digital para controlar tu liquidez.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openModal("account")}
+                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Nueva cuenta</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {cuentas.slice(0, 6).map((c, idx) => {
+                          const cfg = TIPO_CONFIG[c.tipo] ?? { label: c.tipo, icon: Wallet, desc: "" };
+                          const CuentaIcon = cfg.icon;
+                          const accentColor = ACCOUNT_WIDGET_COLORS[idx % ACCOUNT_WIDGET_COLORS.length];
+                          const pct =
+                            totalLiquidez > 0
+                              ? Math.max(0, Math.min(100, Math.round((Number(c.saldo) / totalLiquidez) * 100)))
+                              : 0;
+
+                          return (
+                            <Link
+                              key={c.id}
+                              href="/cuentas"
+                              className="group bg-surface-container-low/40 hover:bg-surface-container-lowest border border-surface-container-high/70 hover:border-primary/40 hover:shadow-sm rounded-xl p-3.5 flex flex-col gap-2.5 transition-all"
+                            >
+                              <div className="flex items-center justify-between gap-2.5">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                    style={{
+                                      backgroundColor: `${accentColor}1a`,
+                                      color: accentColor,
+                                    }}
+                                  >
+                                    <CuentaIcon className="w-4.5 h-4.5" />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                                      {c.nombre}
+                                    </p>
+                                    <span className="text-[11px] text-outline capitalize block truncate">
+                                      {cfg.label}
+                                    </span>
+                                  </div>
+                                </div>
+                                <span
+                                  className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md shrink-0"
+                                  style={{
+                                    backgroundColor: `${accentColor}18`,
+                                    color: accentColor,
+                                  }}
+                                >
+                                  {pct}%
+                                </span>
+                              </div>
+                              <div className="space-y-1.5">
+                                <p className="font-mono text-base font-extrabold text-on-surface tabular-nums truncate">
+                                  {money(c.saldo)}
+                                </p>
+                                <div className="w-full h-1.5 bg-surface-container-high/60 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-500"
+                                    style={{ width: `${pct}%`, backgroundColor: accentColor }}
+                                  />
+                                </div>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              }
+
+              return null;
+            };
+
+            return (
+              <motion.div
+                key={w.id}
+                layout
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: Math.min(vIndex * 0.04, 0.25), ease: "easeOut" }}
+                className="flex flex-col min-w-0"
+              >
+                <div
+                  data-widget-card={w.id}
+                  draggable={canDragIndex === vIndex}
+                  onDragStart={(e) => handleDragStart(e, vIndex)}
+                  onDragOver={(e) => handleDragOver(e, vIndex)}
+                  onDrop={(e) => handleDrop(e, vIndex)}
+                  onDragEnd={handleDragEnd}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("a, button, input, select")) return;
+                    setActiveMobileWidgetId((prev) => (prev === w.id ? null : w.id));
+                  }}
+                  className={`relative transition-all duration-200 group flex flex-col min-w-0 ${
+                    draggedWidgetIndex === vIndex ? "opacity-45 scale-[0.99]" : "opacity-100"
+                  } ${
+                    dragOverIndex === vIndex && draggedWidgetIndex !== vIndex
+                      ? "ring-2 ring-primary/40 rounded-2xl p-0.5"
+                      : activeMobileWidgetId === w.id
+                      ? "ring-2 ring-primary/35 rounded-2xl md:ring-0"
+                      : ""
+                  }`}
+                >
+                  {/* Píldora flotante: hover en desktop, clic/toque en el widget en móvil */}
+                  <div
+                    className={`flex absolute -top-3 left-1/2 -translate-x-1/2 z-10 items-center gap-0.5 h-6 px-1.5 rounded-full bg-surface-container-lowest/95 border border-surface-container-high shadow-sm text-on-surface-variant transition-opacity ${
+                      activeMobileWidgetId === w.id
+                        ? "opacity-100 pointer-events-auto"
+                        : "opacity-0 pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:focus-within:opacity-100 md:focus-within:pointer-events-auto"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onMouseDown={() => setCanDragIndex(vIndex)}
+                      onMouseUp={() => setCanDragIndex(null)}
+                      onTouchStart={() => setCanDragIndex(vIndex)}
+                      onTouchEnd={() => setCanDragIndex(null)}
+                      className="hidden md:inline-flex items-center justify-center w-5 h-5 rounded-full cursor-grab active:cursor-grabbing hover:bg-surface-container hover:text-on-surface transition-colors"
+                      title="Arrastrar para reordenar"
+                      aria-label={`Arrastrar ${w.label}`}
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveWidget(vIndex, "up")}
+                      disabled={vIndex === 0}
+                      className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-container hover:text-on-surface disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                      title="Mover arriba"
+                      aria-label={`Mover ${w.label} arriba`}
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveWidget(vIndex, "down")}
+                      disabled={vIndex === renderedWidgets.length - 1}
+                      className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-container hover:text-on-surface disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                      title="Mover abajo"
+                      aria-label={`Mover ${w.label} abajo`}
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-px h-3 bg-surface-container-high mx-0.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => removeWidget(w.id)}
+                      className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-rose-500/10 hover:text-rose-500 transition-colors cursor-pointer"
+                      title="Ocultar del inicio"
+                      aria-label={`Ocultar ${w.label}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  {/* Contenido del widget */}
+                  <div className="flex-1 w-full min-w-0">
+                    {renderContent()}
+                  </div>
                 </div>
-              </section>
+              </motion.div>
             );
-          }
-
-          return null;
-        })
+          })}
+        </div>
       )}
 
-      {/* Modal para personalizar el panel */}
-      {modalPersonalizar && (
-        <ModalPersonalizarDashboard
-          widgets={widgets}
-          onSave={saveWidgets}
-          onClose={() => setModalPersonalizar(false)}
-        />
-      )}
+      {/* Modal para personalizar los indicadores del panel */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {modalPersonalizar && (
+              <ModalPersonalizarDashboard
+                widgets={hydratedWidgets}
+                tipoEspacio={tipoEspacio}
+                prestamosCount={prestamos.length}
+                onSave={saveWidgets}
+                onClose={() => setModalPersonalizar(false)}
+              />
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }
@@ -1485,7 +2065,13 @@ function ContactosView({
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -2, transition: { duration: 0.16 } }}
                 transition={{ duration: 0.22, delay: Math.min(i * 0.03, 0.25) }}
-                className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 group"
+                className={`bg-surface-container-lowest bg-gradient-to-br border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 group ${
+                  activeLoans.length > 0
+                    ? isLate
+                      ? "from-rose-500/[0.08] via-rose-500/[0.02] to-transparent hover:border-rose-500/40"
+                      : "from-emerald-500/[0.07] via-emerald-500/[0.01] to-transparent hover:border-emerald-500/40"
+                    : "from-blue-500/[0.06] via-blue-500/[0.01] to-transparent hover:border-blue-500/40"
+                }`}
               >
                 {/* Cabecera del Contacto */}
                 <div className="flex items-start justify-between gap-2.5">
@@ -1994,52 +2580,80 @@ function PrestamosView({
         transition={{ duration: 0.22 }}
         className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
       >
-        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="bg-surface-container-lowest bg-gradient-to-br from-amber-500/[0.08] via-amber-500/[0.02] to-transparent border border-surface-container-high/80 hover:border-amber-500/45 rounded-2xl p-3.5 sm:p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-on-surface-variant truncate">Activo por cobrar</span>
-            <HandCoins className="w-4 h-4 text-primary/75 shrink-0" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap truncate">
+              Por cobrar
+            </span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-amber flex items-center justify-center shrink-0 shadow-2xs">
+              <HandCoins className="w-4 h-4" />
+            </span>
           </div>
           <div>
-            <div className="font-heading text-xl sm:text-2xl font-extrabold text-primary tracking-tight tabular-nums">
+            <div className="font-heading text-lg sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums truncate">
               {money(metricasCartera.capitalEnCalle)}
             </div>
-            <p className="mt-1 text-[11px] text-outline tabular-nums">
+            <p className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 tabular-nums truncate">
               {metricasCartera.activosCount} {metricasCartera.activosCount === 1 ? "activo" : "activos"}
             </p>
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="bg-surface-container-lowest bg-gradient-to-br from-blue-500/[0.08] via-blue-500/[0.02] to-transparent border border-surface-container-high/80 hover:border-blue-500/45 rounded-2xl p-3.5 sm:p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-on-surface-variant truncate">Colocado histórico</span>
-            <TrendingUp className="w-4 h-4 text-primary/75 shrink-0" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap truncate">
+              Colocado
+            </span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-blue flex items-center justify-center shrink-0 shadow-2xs">
+              <TrendingUp className="w-4 h-4" />
+            </span>
           </div>
           <div>
-            <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums">
+            <div className="font-heading text-lg sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums truncate">
               {money(metricasCartera.capitalHistoricoTotal)}
             </div>
-            <p className="mt-1 text-[11px] text-outline tabular-nums">
+            <p className="mt-1 text-[11px] text-on-surface-variant tabular-nums truncate">
               {prestamos.length} registrados
             </p>
           </div>
         </div>
 
-        <div className={`bg-surface-container-lowest border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2 ${
-          metricasCartera.atrasadosCount > 0 ? "border-rose-500/35" : "border-surface-container-high/80"
-        }`}>
+        <div
+          className={`bg-surface-container-lowest bg-gradient-to-br border rounded-2xl p-3.5 sm:p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5 ${
+            metricasCartera.atrasadosCount > 0
+              ? "from-rose-500/[0.09] via-rose-500/[0.02] to-transparent border-rose-500/35 hover:border-rose-500/55"
+              : "from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent border-surface-container-high/80 hover:border-emerald-500/45"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-on-surface-variant truncate">En atraso</span>
-            <AlertCircle className={`w-4 h-4 shrink-0 ${
-              metricasCartera.atrasadosCount > 0 ? "text-rose-500" : "text-outline"
-            }`} />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap truncate">
+              En atraso
+            </span>
+            <span
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                metricasCartera.atrasadosCount > 0 ? "kpi-icon-rose" : "kpi-icon-emerald"
+              }`}
+            >
+              <AlertCircle className="w-4 h-4" />
+            </span>
           </div>
           <div>
-            <div className={`font-heading text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums ${
-              metricasCartera.atrasadosCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-on-surface"
-            }`}>
+            <div
+              className={`font-heading text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums truncate ${
+                metricasCartera.atrasadosCount > 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-on-surface"
+              }`}
+            >
               {money(metricasCartera.capitalEnMora)}
             </div>
-            <p className="mt-1 text-[11px] text-outline tabular-nums">
+            <p
+              className={`mt-1 text-[11px] font-semibold tabular-nums truncate ${
+                metricasCartera.atrasadosCount > 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
               {metricasCartera.atrasadosCount > 0
                 ? `${metricasCartera.atrasadosCount} con atraso`
                 : "Cartera al día"}
@@ -2047,23 +2661,25 @@ function PrestamosView({
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="bg-surface-container-lowest bg-gradient-to-br from-teal-500/[0.08] via-teal-500/[0.02] to-transparent border border-surface-container-high/80 hover:border-teal-500/45 rounded-2xl p-3.5 sm:p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-on-surface-variant truncate">Interés cobrado</span>
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap truncate">
+              Intereses
+            </span>
             <Link
               href="/reportes"
-              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold shrink-0"
-              title="Ver gráficos de cartera"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-teal flex items-center justify-center shrink-0 shadow-2xs hover:scale-105 transition-transform"
+              title="Ver gráficos de cartera en Reportes"
+              aria-label="Ver gráficos de cartera en Reportes"
             >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Gráficos</span>
+              <BarChart3 className="w-4 h-4" />
             </Link>
           </div>
           <div>
-            <div className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight tabular-nums">
+            <div className="font-heading text-lg sm:text-2xl font-extrabold text-primary tracking-tight tabular-nums truncate">
               {money(metricasCartera.interesCobradoTotal)}
             </div>
-            <p className="mt-1 text-[11px] text-outline">
+            <p className="mt-1 text-[11px] text-teal-700 dark:text-teal-400 font-medium truncate">
               Rendimiento acumulado
             </p>
           </div>
@@ -2204,8 +2820,14 @@ function PrestamosView({
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -2, transition: { duration: 0.16 } }}
                 transition={{ duration: 0.22, delay: Math.min(i * 0.03, 0.25) }}
-                className={`bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 group ${
-                  isPaid ? "opacity-75" : ""
+                className={`bg-surface-container-lowest bg-gradient-to-br border rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 group ${
+                  isPaid
+                    ? "from-blue-500/[0.06] via-blue-500/[0.01] to-transparent border-surface-container-high/80 hover:border-blue-500/35 opacity-80"
+                    : l.estado === "atrasado"
+                    ? "from-rose-500/[0.08] via-rose-500/[0.02] to-transparent border-rose-500/30 hover:border-rose-500/50"
+                    : l.vence_hoy
+                    ? "from-amber-500/[0.08] via-amber-500/[0.02] to-transparent border-amber-500/30 hover:border-amber-500/50"
+                    : "from-emerald-500/[0.07] via-emerald-500/[0.01] to-transparent border-surface-container-high/80 hover:border-emerald-500/40"
                 }`}
               >
                 {/* Cabecera de la tarjeta: Contacto + Estado */}
@@ -2781,7 +3403,15 @@ function PagosView({
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -2, transition: { duration: 0.16 } }}
                 transition={{ duration: 0.22, delay: Math.min(i * 0.03, 0.25) }}
-                className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 group"
+                className={`bg-surface-container-lowest bg-gradient-to-br border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 group ${
+                  p.metodo_pago === "Registro histórico"
+                    ? "from-amber-500/[0.07] via-amber-500/[0.01] to-transparent hover:border-amber-500/40"
+                    : isLate
+                    ? "from-rose-500/[0.08] via-rose-500/[0.02] to-transparent hover:border-rose-500/40"
+                    : isEarly
+                    ? "from-blue-500/[0.07] via-blue-500/[0.01] to-transparent hover:border-blue-500/40"
+                    : "from-emerald-500/[0.07] via-emerald-500/[0.01] to-transparent hover:border-emerald-500/40"
+                }`}
               >
                 {/* Cabecera del Cobro */}
                 <div className="flex items-start justify-between gap-2.5">
@@ -3173,8 +3803,15 @@ function AccountCardItem({
       whileHover={{ y: -2, transition: { duration: 0.16 } }}
       transition={{ duration: 0.22, delay: Math.min(index * 0.03, 0.25) }}
       onClick={() => onOpenDetails?.(c)}
-      className={`group bg-surface-container-lowest border border-surface-container-high/80 hover:border-primary/40 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 cursor-pointer select-text ${
-        isArchived ? "opacity-75 border-dashed" : ""
+      style={
+        !isArchived
+          ? {
+              backgroundImage: `linear-gradient(135deg, ${currentTheme.dot}14 0%, ${currentTheme.dot}05 42%, transparent 100%)`,
+            }
+          : undefined
+      }
+      className={`group bg-surface-container-lowest border rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer select-text ${
+        isArchived ? "opacity-75 border-dashed border-surface-container-high/80" : currentTheme.cardCls
       }`}
     >
       {/* Superior: Ícono Squircle + Nombre + Moneda */}
@@ -4033,7 +4670,7 @@ function CuentasView({
       >
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="font-heading text-2xl font-extrabold text-on-surface">Cuentas y Billeteras</h1>
-          <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-surface-container text-on-surface border border-surface-container-high/60 shadow-2xs">
+          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shadow-2xs tabular-nums">
             Total: {money(totalLiquidez)}
           </span>
         </div>
@@ -4699,20 +5336,24 @@ function MovimientosView({
             return (
               <div
                 key={m.id}
-                className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5 group"
+                className={`bg-surface-container-lowest bg-gradient-to-br border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3.5 group ${
+                  isPositive
+                    ? "from-emerald-500/[0.07] via-emerald-500/[0.01] to-transparent hover:border-emerald-500/40"
+                    : "from-rose-500/[0.07] via-rose-500/[0.01] to-transparent hover:border-rose-500/40"
+                }`}
               >
                 {/* Cabecera del Movimiento */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border shadow-2xs ${
-                      isPositive
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                        : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                    }`}>
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                        isPositive ? "kpi-icon-emerald" : "kpi-icon-rose"
+                      }`}
+                    >
                       {isPositive ? (
-                        <ArrowDownLeft className="w-5 h-5" />
+                        <ArrowDownLeft className="w-4.5 h-4.5" />
                       ) : (
-                        <ArrowUpRight className="w-5 h-5" />
+                        <ArrowUpRight className="w-4.5 h-4.5" />
                       )}
                     </div>
                     <div className="min-w-0">
@@ -5142,28 +5783,61 @@ function ConfiguracionView({
   setSuccessNotice: (msg: string | null) => void;
 }) {
   const { tipoEspacio, setTipoEspacio } = useEspacio();
+  const mounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
   const [color, setColor] = useState(preferencias.colorAcento);
   const [tasa, setTasa] = useState(preferencias.tasaInteresPredeterminada);
   const [zona, setZona] = useState(zonaHoraria || "America/La_Paz");
   const [moneda, setMoneda] = useState(codigoMoneda || "BOB");
   const [nombreEspacioLocal, setNombreEspacioLocal] = useState(espacioNombre || "Mi espacio");
-  const [guardando, setGuardando] = useState(false);
+  const [guardandoTasa, setGuardandoTasa] = useState(false);
+  const [guardandoColor, setGuardandoColor] = useState(false);
   const [guardandoZona, setGuardandoZona] = useState(false);
   const [guardandoMoneda, setGuardandoMoneda] = useState(false);
   const [guardandoNombre, setGuardandoNombre] = useState(false);
   const [guardandoTipoEspacio, setGuardandoTipoEspacio] = useState(false);
-  const [mensaje, setMensaje] = useState<string | null>(null);
   const [mostrarModalEliminarCuenta, setMostrarModalEliminarCuenta] = useState(false);
   const [textoConfirmarEliminar, setTextoConfirmarEliminar] = useState("");
   const [eliminandoCuenta, setEliminandoCuenta] = useState(false);
   const [errorEliminarCuenta, setErrorEliminarCuenta] = useState<string | null>(null);
 
-  async function guardar() {
-    setGuardando(true);
-    setMensaje(null);
+  useEffect(() => {
+    if (!mostrarModalEliminarCuenta) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !eliminandoCuenta) {
+        setMostrarModalEliminarCuenta(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mostrarModalEliminarCuenta, eliminandoCuenta]);
+
+  const ACCENT_OPTIONS: Array<{ value: string; hex: string; label: string }> = [
+    { value: "verde", hex: "#006948", label: "Verde" },
+    { value: "azul", hex: "#2563eb", label: "Azul" },
+    { value: "violeta", hex: "#7c3aed", label: "Violeta" },
+    { value: "naranja", hex: "#c2410c", label: "Naranja" },
+    { value: "rosa", hex: "#e11d48", label: "Rosa" },
+  ];
+
+  const activeAccentLabel =
+    ACCENT_OPTIONS.find((opt) => opt.value === color)?.label ?? color;
+
+  const sincronizandoEspacio =
+    guardandoZona || guardandoMoneda || guardandoNombre || guardandoTipoEspacio;
+
+  async function seleccionarColor(nuevoColor: string) {
+    setColor(nuevoColor);
+    setGuardandoColor(true);
+    const error = await guardarPreferencias(nuevoColor, preferencias.modoOscuro, tasa);
+    setGuardandoColor(false);
+    setSuccessNotice(error ?? "Color de acento actualizado");
+  }
+
+  async function guardarTasaPredeterminada() {
+    setGuardandoTasa(true);
     const error = await guardarPreferencias(color, preferencias.modoOscuro, tasa);
-    setGuardando(false);
-    setMensaje(error ?? "Preferencias guardadas.");
+    setGuardandoTasa(false);
+    setSuccessNotice(error ?? "Tasa predeterminada guardada");
   }
 
   async function guardarZonaHoraria(nuevaZona: string) {
@@ -5174,7 +5848,7 @@ function ConfiguracionView({
     setGuardandoZona(false);
     if (!res.error) {
       setZonaHoraria(nuevaZona);
-      setSuccessNotice(`¡Zona horaria actualizada a ${nuevaZona}!`);
+      setSuccessNotice(`Zona horaria actualizada a ${nuevaZona}`);
     }
   }
 
@@ -5186,7 +5860,7 @@ function ConfiguracionView({
     setGuardandoMoneda(false);
     if (!res.error) {
       setCodigoMoneda(nuevaMoneda);
-      setSuccessNotice(`¡Moneda principal actualizada a ${nuevaMoneda}!`);
+      setSuccessNotice(`Moneda actualizada a ${nuevaMoneda}`);
     }
   }
 
@@ -5197,11 +5871,12 @@ function ConfiguracionView({
     setGuardandoNombre(false);
     if (!res.error) {
       setEspacioNombre(nombreEspacioLocal.trim());
-      setSuccessNotice("¡Nombre del espacio actualizado!");
+      setSuccessNotice("Nombre del espacio actualizado");
     }
   }
 
   async function guardarTipoDelEspacio(nuevoTipo: TipoEspacio) {
+    if (nuevoTipo === tipoEspacio) return;
     setTipoEspacio(nuevoTipo);
     if (!espacioId) return;
     setGuardandoTipoEspacio(true);
@@ -5210,55 +5885,154 @@ function ConfiguracionView({
     if (res.error) {
       setSuccessNotice(res.error);
     } else {
-      setSuccessNotice("¡Enfoque del espacio actualizado!");
+      setSuccessNotice("Enfoque del espacio actualizado");
     }
   }
 
+  const WORKSPACE_MODES: Array<{ value: TipoEspacio; label: string; desc: string }> = [
+    { value: "personal", label: "Personal", desc: "Sueldo, gastos y ahorro" },
+    { value: "mixto", label: "Mixto", desc: "Personal + préstamos" },
+    { value: "prestamos", label: "Préstamos", desc: "Cartera y cobros" },
+  ];
+
   return (
     <div className="space-y-6 w-full">
+      {/* Cabecera */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="pb-4 border-b border-surface-container-high/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="pb-4 border-b border-surface-container-high/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
       >
         <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-on-surface">Configuración</h1>
-          <p className="text-xs text-on-surface-variant mt-1">Ajustes del espacio de trabajo, moneda principal, región y preferencias visuales.</p>
+          <h1 className="font-heading text-2xl sm:text-[1.65rem] font-extrabold text-on-surface tracking-tight leading-tight">
+            Configuración
+          </h1>
+          <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
+            Ajustes del espacio activo, apariencia y seguridad de tu cuenta.
+          </p>
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-        {/* Card 1: Región y Moneda del Espacio */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full">
+        {/* Tarjeta 1: Espacio activo */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.04 }}
-          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 shadow-2xs p-6 flex flex-col justify-between"
+          transition={{ duration: 0.26, delay: 0.03 }}
+          className="lg:col-span-2 bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden"
         >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Globe className="w-5 h-5" />
+          <div className="px-4 py-3 bg-gradient-to-r from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl kpi-icon-emerald flex items-center justify-center shrink-0">
+                <LayoutGrid className="w-4 h-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-base font-bold text-on-surface">Región y Moneda del espacio</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Define la divisa principal y el huso horario para tus reportes y vencimientos.
+              <div className="min-w-0">
+                <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+                  Espacio activo
+                </h2>
+                <p className="hidden sm:block text-[11px] text-on-surface-variant truncate">
+                  Nombre, enfoque, moneda y zona horaria sincronizados en vivo.
                 </p>
               </div>
             </div>
 
-            <div className="pt-2 space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">
-                  Moneda principal del espacio
+            <div className="flex items-center gap-2.5 shrink-0">
+              {sincronizandoEspacio && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span className="hidden sm:inline">Guardando...</span>
+                </span>
+              )}
+              <Link
+                href="/espacios"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span>Ver todos</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-4">
+            {/* Nombre del espacio */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-on-surface">
+                Nombre del espacio
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={nombreEspacioLocal}
+                  onChange={(e) => setNombreEspacioLocal(e.target.value)}
+                  className="flex-1 h-10 px-3.5 rounded-xl bg-surface-container-low/70 border border-surface-container-high/80 text-sm font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    guardandoNombre ||
+                    !nombreEspacioLocal.trim() ||
+                    nombreEspacioLocal.trim() === espacioNombre
+                  }
+                  onClick={guardarNombreDelEspacio}
+                  className="h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors shrink-0"
+                >
+                  {guardandoNombre ? "..." : "Renombrar"}
+                </button>
+              </div>
+            </div>
+
+            {/* Enfoque del espacio */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-on-surface">
+                Enfoque del espacio
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {WORKSPACE_MODES.map((mode) => {
+                  const isActive = tipoEspacio === mode.value;
+                  return (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      disabled={guardandoTipoEspacio}
+                      onClick={() => guardarTipoDelEspacio(mode.value)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 ${
+                        isActive
+                          ? "bg-primary/8 border-primary/45 ring-1 ring-primary/20 shadow-2xs"
+                          : "bg-surface-container-low/50 border-surface-container-high/70 hover:bg-surface-container-low hover:border-surface-container-high"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-xs font-bold ${
+                            isActive ? "text-primary" : "text-on-surface"
+                          }`}
+                        >
+                          {mode.label}
+                        </span>
+                        {isActive && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                      </div>
+                      <span className="block text-[11px] text-on-surface-variant mt-0.5 leading-snug">
+                        {mode.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Moneda y Zona horaria */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1.5">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                  <Globe className="w-3.5 h-3.5 text-primary" />
+                  <span>Moneda principal</span>
                 </label>
                 <select
                   value={moneda}
                   onChange={(e) => guardarMoneda(e.target.value)}
                   disabled={guardandoMoneda}
-                  className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
+                  className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low/70 border border-surface-container-high/80 text-xs sm:text-sm font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
                 >
                   {POPULAR_CURRENCIES.map((cur) => (
                     <option key={cur.value} value={cur.value}>
@@ -5268,15 +6042,16 @@ function ConfiguracionView({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">
-                  Huso horario oficial
+              <div className="space-y-1.5">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                  <Clock className="w-3.5 h-3.5 text-primary" />
+                  <span>Zona horaria</span>
                 </label>
                 <select
                   value={zona}
                   onChange={(e) => guardarZonaHoraria(e.target.value)}
                   disabled={guardandoZona}
-                  className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
+                  className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low/70 border border-surface-container-high/80 text-xs sm:text-sm font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
                 >
                   {POPULAR_TIMEZONES.map((tz) => (
                     <option key={tz.value} value={tz.value}>
@@ -5285,261 +6060,189 @@ function ConfiguracionView({
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1.5">
-                  Enfoque del espacio
-                </label>
-                <select
-                  value={tipoEspacio}
-                  onChange={(e) => guardarTipoDelEspacio(e.target.value as TipoEspacio)}
-                  disabled={guardandoTipoEspacio}
-                  className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
-                >
-                  <option value="personal">Finanzas personales (sueldo, gastos, ahorro)</option>
-                  <option value="mixto">Mixto (finanzas personales + préstamos)</option>
-                  <option value="prestamos">Cartera de préstamos (deudores, cuotas e intereses)</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-on-surface-variant">
-                <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>
-                  Los cambios de moneda y zona horaria se sincronizan en vivo en todo el panel.
-                </span>
-              </div>
             </div>
           </div>
+        </motion.section>
 
-          <div className="mt-6 pt-4 border-t border-surface-container-low flex items-center justify-between text-xs text-on-surface-variant">
-            <span>Moneda: <b className="text-on-surface font-mono">{moneda}</b> · Zona: <b className="text-on-surface font-mono">{zona}</b></span>
-            {(guardandoZona || guardandoMoneda) && <span className="text-primary font-bold animate-pulse">Sincronizando...</span>}
-          </div>
-        </motion.div>
-
-        {/* Card 2: Apariencia y Color de Acento */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
+        {/* Tarjeta 2: Color de acento */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.08 }}
-          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 shadow-2xs p-6 flex flex-col justify-between"
+          transition={{ duration: 0.26, delay: 0.06 }}
+          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden flex flex-col"
         >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Palette className="w-5 h-5" />
+          <div className="px-4 py-3 bg-gradient-to-r from-violet-500/[0.08] via-violet-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl kpi-icon-violet flex items-center justify-center shrink-0">
+                <Palette className="w-4 h-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-base font-bold text-on-surface">Color de Acento</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Personaliza los tonos principales de botones, badges y gráficos.
-                </p>
-              </div>
+              <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+                Color de acento
+              </h2>
             </div>
-
-            <div className="pt-2">
-              <label className="block text-xs font-semibold text-on-surface mb-2">Paleta disponible</label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {[
-                  ["verde", "#006948", "Verde Esmeralda"],
-                  ["azul", "#2563eb", "Azul Océano"],
-                  ["violeta", "#7c3aed", "Violeta Neón"],
-                  ["naranja", "#c2410c", "Naranja Ámbar"],
-                  ["rosa", "#e11d48", "Rosa Carmesí"],
-                ].map(([value, colorValue, label]) => {
-                  const isSelected = color === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setColor(value)}
-                      className={`inline-flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-semibold capitalize cursor-pointer transition-all ${
-                        isSelected
-                          ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs text-on-surface font-bold"
-                          : "border-surface-container-high/80 bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
-                      }`}
-                    >
-                      <span className="w-4 h-4 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: colorValue }} />
-                      <span className="truncate">{label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 whitespace-nowrap shrink-0">
+              {guardandoColor ? "Guardando..." : activeAccentLabel}
+            </span>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-surface-container-low flex items-center justify-between text-xs text-on-surface-variant">
-            <span>Se aplica a todos tus espacios en tu perfil.</span>
+          <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {ACCENT_OPTIONS.map((opt) => {
+                const isSelected = color === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={guardandoColor}
+                    onClick={() => seleccionarColor(opt.value)}
+                    className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all disabled:opacity-60 ${
+                      isSelected
+                        ? "border-primary/50 bg-primary/8 ring-1 ring-primary/20 shadow-2xs text-on-surface font-bold"
+                        : "border-surface-container-high/70 bg-surface-container-low/50 hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full shrink-0 shadow-2xs"
+                      style={{ backgroundColor: opt.hex }}
+                    />
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-on-surface-variant">
+              Se guarda automáticamente y aplica a todos tus espacios.
+            </p>
           </div>
-        </motion.div>
+        </motion.section>
 
-        {/* Card 3: Parámetros Financieros (Tasa Predeterminada) */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
+        {/* Tarjeta 3: Parámetros de préstamos */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.12 }}
-          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 shadow-2xs p-6 flex flex-col justify-between"
+          transition={{ duration: 0.26, delay: 0.09 }}
+          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden flex flex-col"
         >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Percent className="w-5 h-5" />
+          <div className="px-4 py-3 bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl kpi-icon-amber flex items-center justify-center shrink-0">
+                <Percent className="w-4 h-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-base font-bold text-on-surface">Parámetros de Préstamos</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Configura valores sugeridos automáticamente al registrar préstamos.
-                </p>
-              </div>
+              <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+                Parámetros de préstamos
+              </h2>
             </div>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono whitespace-nowrap shrink-0">
+              {tasa}% mes
+            </span>
+          </div>
 
-            <div className="pt-2">
-              <label className="block text-xs font-semibold text-on-surface mb-1.5">
-                Tasa de interés mensual predeterminada (% mensual)
+          <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+            <div className="space-y-2.5">
+              <label className="block text-xs font-semibold text-on-surface">
+                Interés mensual predeterminado
               </label>
-              <div className="relative w-full sm:w-48">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  value={tasa}
-                  onChange={(event) => setTasa(Number(event.target.value))}
-                  className="w-full h-11 pl-3 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-sm font-mono font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-on-surface-variant pointer-events-none">
-                  % mes
-                </span>
-              </div>
-              <p className="text-[11px] text-on-surface-variant mt-2 leading-relaxed">
-                Rellena automáticamente los nuevos formularios para ahorrar tiempo; no altera créditos ya otorgados.
-              </p>
-              {tasa > 3 && (
-                <div className="mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-on-surface leading-relaxed flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Nota legal informativa:</strong> Verifica el límite máximo de interés convencional permitido en tu jurisdicción (por ejemplo, en Bolivia el Art. 409 del Código Civil fija un máximo del 3% mensual para préstamos civiles entre particulares).
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 sm:max-w-[180px]">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    value={tasa}
+                    onChange={(event) => setTasa(Number(event.target.value))}
+                    className="w-full h-10 pl-3 pr-12 rounded-xl bg-surface-container-low/70 border border-surface-container-high/80 text-sm font-mono font-bold text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-on-surface-variant pointer-events-none">
+                    % mes
                   </span>
                 </div>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-surface-container-low flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={guardar}
-              disabled={guardando}
-              className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container transition-all cursor-pointer active:scale-95 disabled:opacity-60 flex items-center gap-2"
-            >
-              {guardando ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Guardando...</span>
-                </>
-              ) : (
-                <span>Guardar preferencias</span>
-              )}
-            </button>
-            {mensaje && <p className="text-xs text-primary font-semibold truncate">{mensaje}</p>}
-          </div>
-        </motion.div>
-
-        {/* Card 4: Espacios de Trabajo y Navegación */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.16 }}
-          className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 shadow-2xs p-6 flex flex-col justify-between"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <LayoutGrid className="w-5 h-5" />
-              </span>
-              <div>
-                <h2 className="font-heading text-base font-bold text-on-surface">Gestión de Espacios</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Organiza y separa carteras familiares, préstamos personales o de negocios.
-                </p>
+                <button
+                  type="button"
+                  onClick={guardarTasaPredeterminada}
+                  disabled={guardandoTasa || tasa === preferencias.tasaInteresPredeterminada}
+                  className="h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 shrink-0"
+                >
+                  {guardandoTasa ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Guardando</span>
+                    </>
+                  ) : (
+                    <span>Guardar</span>
+                  )}
+                </button>
               </div>
-            </div>
 
-            <div className="pt-2 space-y-2.5">
-              <div>
-                <label className="block text-xs font-semibold text-on-surface mb-1">
-                  Nombre del espacio actual
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={nombreEspacioLocal}
-                    onChange={(e) => setNombreEspacioLocal(e.target.value)}
-                    className="flex-1 h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
-                  />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[0, 2, 3, 5].map((preset) => (
                   <button
+                    key={preset}
                     type="button"
-                    disabled={guardandoNombre || !nombreEspacioLocal.trim() || nombreEspacioLocal.trim() === espacioNombre}
-                    onClick={guardarNombreDelEspacio}
-                    className="px-3.5 h-10 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container disabled:opacity-40 cursor-pointer transition-colors"
+                    onClick={() => setTasa(preset)}
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
+                      tasa === preset
+                        ? "bg-primary/10 border-primary/40 text-primary"
+                        : "bg-surface-container-low/70 border-surface-container-high/60 text-on-surface-variant hover:text-on-surface"
+                    }`}
                   >
-                    {guardandoNombre ? "..." : "Renombrar"}
+                    {preset}%
                   </button>
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/40 text-xs text-on-surface-variant flex items-center justify-between">
-                <span>Espacio actual ID:</span>
-                <span className="font-mono text-[11px] font-bold text-on-surface truncate max-w-[200px]">{espacioId || "predeterminado"}</span>
+                ))}
               </div>
             </div>
-          </div>
 
-          <div className="mt-6 pt-4 border-t border-surface-container-low">
-            <Link
-              href="/espacios"
-              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high/60 text-xs font-semibold text-on-surface transition-colors cursor-pointer"
-            >
-              <span>Ver todos mis espacios de trabajo</span>
-              <ArrowRight className="w-4 h-4 text-primary" />
-            </Link>
+            {tasa > 3 ? (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-on-surface leading-relaxed flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  Verifica el tope legal de interés convencional en tu país (ej. Bolivia: 3% mensual).
+                </span>
+              </div>
+            ) : (
+              <p className="text-[11px] text-on-surface-variant">
+                Se sugiere al crear nuevos préstamos; no modifica créditos existentes.
+              </p>
+            )}
           </div>
-        </motion.div>
+        </motion.section>
 
-        {/* Card 5: Privacidad, Textos Legales y Derecho al Olvido */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
+        {/* Tarjeta 4: Privacidad y cuenta */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.2 }}
-          className="lg:col-span-2 bg-surface-container-lowest rounded-2xl border border-surface-container-high/70 shadow-2xs p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+          transition={{ duration: 0.26, delay: 0.12 }}
+          className="lg:col-span-2 bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden"
         >
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Scale className="w-5 h-5" />
+          <div className="px-4 py-3 bg-gradient-to-r from-rose-500/[0.07] via-rose-500/[0.02] to-transparent border-b border-surface-container-low flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl kpi-icon-rose flex items-center justify-center shrink-0">
+                <Scale className="w-4 h-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-base font-bold text-on-surface">
-                  Privacidad, Marco Legal y Soberanía de Datos (Derecho al Olvido)
+              <div className="min-w-0">
+                <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface whitespace-nowrap truncate">
+                  Privacidad y cuenta
                 </h2>
-                <p className="text-xs text-on-surface-variant">
-                  Cumplimiento con protección de privacidad en Bolivia (CPE Art. 21.2), CCPA (EE. UU.) y GDPR.
+                <p className="hidden sm:block text-[11px] text-on-surface-variant truncate">
+                  Cifrado AES-256-GCM y aislamiento por RLS.
                 </p>
               </div>
             </div>
-            <p className="text-xs text-on-surface-variant leading-relaxed pt-1">
-              Tus datos están aislados con políticas Row Level Security (RLS) y cifrado AES-256-GCM en servidor. Puedes consultar nuestros textos legales o solicitar la eliminación definitiva e irreversible de tu cuenta y todos tus espacios.
-            </p>
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold">
-              <Link href="/terminos" target="_blank" className="text-primary hover:underline">
-                Términos de Servicio y Deslinde IA/Finanzas
+            <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+              <Link href="/terminos" target="_blank" className="text-primary hover:underline whitespace-nowrap">
+                Términos
               </Link>
-              <span className="text-outline-variant">•</span>
-              <Link href="/privacidad" target="_blank" className="text-primary hover:underline">
-                Política de Privacidad
+              <Link href="/privacidad" target="_blank" className="text-primary hover:underline whitespace-nowrap">
+                Privacidad
               </Link>
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p className="text-xs text-on-surface-variant leading-relaxed max-w-xl">
+              Puedes ejercer tu derecho al olvido y eliminar permanentemente tu cuenta, espacios, contactos, préstamos y movimientos. Esta acción es irreversible.
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -5547,109 +6250,131 @@ function ConfiguracionView({
                 setErrorEliminarCuenta(null);
                 setMostrarModalEliminarCuenta(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-error/40 bg-error-container/30 hover:bg-error-container/60 text-error text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-error/40 bg-error-container/30 hover:bg-error-container/60 text-error text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Eliminar mi cuenta y datos</span>
+              <span>Eliminar cuenta</span>
             </button>
           </div>
-        </motion.div>
+        </motion.section>
       </div>
 
-      {/* Modal de Confirmación de Derecho al Olvido / Eliminación Total */}
-      {mostrarModalEliminarCuenta && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => !eliminandoCuenta && setMostrarModalEliminarCuenta(false)}
-        >
-          <div
-            className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-10 h-10 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="font-heading text-base font-bold text-on-surface">
-                    Eliminar cuenta definitivamente
-                  </h3>
-                  <p className="text-xs text-on-surface-variant">
-                    Acción irreversible (Derecho al Olvido)
+      {/* Modal de Confirmación de Derecho al Olvido / Eliminación Total (Portal) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mostrarModalEliminarCuenta && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+                onClick={() => !eliminandoCuenta && setMostrarModalEliminarCuenta(false)}
+              >
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Eliminar cuenta definitivamente"
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 24 }}
+                  transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+                  className="bg-surface-container-lowest border-t sm:border border-surface-container-high/80 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 shadow-2xl space-y-4 will-change-transform"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex justify-center sm:hidden -mt-2 -mb-2" aria-hidden="true">
+                    <span className="w-10 h-1 rounded-full bg-outline-variant/60" />
+                  </div>
+
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-9 h-9 rounded-xl kpi-icon-rose flex items-center justify-center shrink-0">
+                        <Trash2 className="w-4.5 h-4.5" />
+                      </span>
+                      <div>
+                        <h3 className="font-heading text-base font-bold text-on-surface">
+                          Eliminar cuenta
+                        </h3>
+                        <p className="text-xs text-on-surface-variant">
+                          Acción irreversible (Derecho al Olvido)
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={eliminandoCuenta}
+                      onClick={() => setMostrarModalEliminarCuenta(false)}
+                      aria-label="Cerrar confirmación"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer shrink-0"
+                    >
+                      <X className="w-4.5 h-4.5" />
+                    </button>
+                  </div>
+
+                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                    Se borrarán permanentemente todos tus espacios, contactos, préstamos, cobros, cuentas y tu usuario. Te recomendamos exportar antes tus reportes.
                   </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={eliminandoCuenta}
-                onClick={() => setMostrarModalEliminarCuenta(false)}
-                className="p-1 rounded-lg text-on-surface-variant hover:text-on-surface cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              Se borrarán de forma permanente todos tus espacios de trabajo, contactos, préstamos, cobros, cuentas de dinero y tu usuario de acceso. Te recomendamos exportar antes tus reportes en CSV o PDF.
-            </p>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-on-surface">
+                      Escribe <span className="font-mono text-error font-bold">ELIMINAR MI CUENTA</span> para confirmar:
+                    </label>
+                    <input
+                      type="text"
+                      value={textoConfirmarEliminar}
+                      onChange={(e) => setTextoConfirmarEliminar(e.target.value)}
+                      placeholder="ELIMINAR MI CUENTA"
+                      className="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-error/30"
+                    />
+                  </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-on-surface">
-                Escribe <span className="font-mono text-error font-bold">ELIMINAR MI CUENTA</span> para confirmar:
-              </label>
-              <input
-                type="text"
-                value={textoConfirmarEliminar}
-                onChange={(e) => setTextoConfirmarEliminar(e.target.value)}
-                placeholder="ELIMINAR MI CUENTA"
-                className="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-error/30"
-              />
-            </div>
+                  {errorEliminarCuenta && (
+                    <p className="text-xs font-semibold text-error">{errorEliminarCuenta}</p>
+                  )}
 
-            {errorEliminarCuenta && (
-              <p className="text-xs font-semibold text-error">{errorEliminarCuenta}</p>
+                  <div className="pt-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={eliminandoCuenta}
+                      onClick={() => setMostrarModalEliminarCuenta(false)}
+                      className="flex-1 h-10 px-4 rounded-xl border border-surface-container-high text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        eliminandoCuenta ||
+                        textoConfirmarEliminar.trim().toUpperCase() !== "ELIMINAR MI CUENTA"
+                      }
+                      onClick={async () => {
+                        setEliminandoCuenta(true);
+                        setErrorEliminarCuenta(null);
+                        const res = await eliminarMiCuentaDefinitivamente(textoConfirmarEliminar);
+                        if (res?.error) {
+                          setErrorEliminarCuenta(res.error);
+                          setEliminandoCuenta(false);
+                        }
+                      }}
+                      className="flex-1 h-10 px-4 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      {eliminandoCuenta ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Eliminando...</span>
+                        </>
+                      ) : (
+                        <span>Borrar todo</span>
+                      )}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
             )}
-
-            <div className="pt-2 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                disabled={eliminandoCuenta}
-                onClick={() => setMostrarModalEliminarCuenta(false)}
-                className="px-4 py-2 rounded-xl border border-surface-container-high text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={
-                  eliminandoCuenta ||
-                  textoConfirmarEliminar.trim().toUpperCase() !== "ELIMINAR MI CUENTA"
-                }
-                onClick={async () => {
-                  setEliminandoCuenta(true);
-                  setErrorEliminarCuenta(null);
-                  const res = await eliminarMiCuentaDefinitivamente(textoConfirmarEliminar);
-                  if (res?.error) {
-                    setErrorEliminarCuenta(res.error);
-                    setEliminandoCuenta(false);
-                  }
-                }}
-                className="px-4 py-2 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-              >
-                {eliminandoCuenta ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Eliminando...</span>
-                  </>
-                ) : (
-                  <span>Borrar todo definitivamente</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }
