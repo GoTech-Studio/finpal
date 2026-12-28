@@ -123,7 +123,7 @@ export async function crearCuenta(espacioId: string, formData: FormData) {
   const parsed = cuentaDineroSchema.safeParse({
     nombre: formData.get("nombre"),
     tipo: formData.get("tipo"),
-    saldo_inicial: formData.get("saldo_inicial"),
+    saldo_inicial: formData.get("saldo_inicial") || 0,
     codigo_moneda: formData.get("codigo_moneda") ?? "BOB",
   });
 
