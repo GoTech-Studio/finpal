@@ -126,14 +126,14 @@ export function ConfirmDialog({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors cursor-pointer text-center"
+                  className="flex-1 inline-flex items-center justify-center h-9 px-4 rounded-xl border border-surface-container-high/80 bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors cursor-pointer text-center whitespace-nowrap"
                 >
                   {cancelText}
                 </button>
                 <button
                   type="button"
                   onClick={() => onConfirm()}
-                  className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer text-center active:scale-[0.98] ${
+                  className={`flex-1 inline-flex items-center justify-center h-9 px-4 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer text-center active:scale-[0.98] whitespace-nowrap ${
                     variant === "danger"
                       ? "bg-error text-on-error hover:bg-error/90"
                       : variant === "warning"

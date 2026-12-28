@@ -575,16 +575,16 @@ export default function EspaciosClient({
                 <button
                   type="button"
                   onClick={handleSafeCloseModal}
-                  className="h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="h-10 px-5 rounded-xl text-xs sm:text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  className="h-9 px-4 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
-                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
                   <span>Crear espacio</span>
                 </button>
               </div>

@@ -1191,7 +1191,7 @@ export function ImportModal({
               <button
                 type="button"
                 onClick={() => setStep("upload")}
-                className="px-3 py-1.5 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-3.5 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Cambiar archivo
@@ -1201,7 +1201,7 @@ export function ImportModal({
               <button
                 type="button"
                 onClick={() => setStep("mapping")}
-                className="px-3 py-1.5 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-3.5 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Ajustar emparejamiento
@@ -1213,7 +1213,7 @@ export function ImportModal({
             <button
               type="button"
               onClick={handleSafeClose}
-              className="px-4 py-2 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center h-9 px-4 text-xs font-semibold rounded-xl text-on-surface hover:bg-surface-container transition-colors cursor-pointer whitespace-nowrap"
             >
               {resultado ? "Cerrar" : "Cancelar"}
             </button>
@@ -1235,7 +1235,7 @@ export function ImportModal({
                   setErrorGlobal(null);
                   setStep("preview");
                 }}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-primary text-on-primary hover:bg-primary/90 inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="h-9 px-4 text-xs font-bold rounded-xl bg-primary text-on-primary hover:bg-primary/90 inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Ver vista previa</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1247,7 +1247,7 @@ export function ImportModal({
                 type="button"
                 disabled={transformedRows.length === 0 || loading}
                 onClick={handleImport}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="h-9 px-4 text-xs font-bold rounded-xl bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 {loading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
