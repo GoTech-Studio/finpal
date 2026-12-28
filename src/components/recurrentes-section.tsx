@@ -43,7 +43,7 @@ export function RecurrentesSection({
   onExecuted: () => Promise<void>;
 }) {
   const { cuentas, setSuccessNotice } = useDashboard();
-  const { zonaHoraria } = useEspacio();
+  const { zonaHoraria, codigoMoneda } = useEspacio();
   const [items, setItems] = useState<MovimientoRecurrente[]>([]);
   const [loading, setLoading] = useState(true);
   const [migrationPending, setMigrationPending] = useState(false);
@@ -276,16 +276,22 @@ export function RecurrentesSection({
               className="lg:col-span-2 h-9 px-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs text-on-surface focus:outline-none focus:border-primary"
             />
 
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              required
-              value={monto}
-              onChange={(e) => setMonto(e.target.value)}
-              placeholder="Monto"
-              className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs text-on-surface focus:outline-none focus:border-primary"
-            />
+            <div className="relative flex items-center">
+              <span className="absolute left-3 text-[11px] font-bold text-on-surface-variant select-none pointer-events-none">
+                {codigoMoneda}
+              </span>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={monto}
+                onChange={(e) => setMonto(e.target.value)}
+                placeholder="0.00"
+                aria-label="Monto"
+                className="w-full h-9 pl-12 pr-3 rounded-xl bg-surface-container-lowest border border-surface-container-high/80 text-xs font-mono text-on-surface focus:outline-none focus:border-primary"
+              />
+            </div>
 
             <select
               value={cuentaId}

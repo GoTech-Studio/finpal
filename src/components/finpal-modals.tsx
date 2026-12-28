@@ -1213,7 +1213,7 @@ export function ModalKardexPrestamo({
                     value={montoAmpliacion}
                     onChange={(e) => setMontoAmpliacion(e.target.value === "" ? "" : Number(e.target.value))}
                     placeholder="0.00"
-                    className={inputCls}
+                    className={`${inputCls} font-mono`}
                   />
                 </div>
                 <div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useState, useTransition, useEffect, useMemo, useRef, useCallback } from "react";
 import type { CSSProperties } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import {
   ArrowLeftRight,
   Bell,
@@ -2104,7 +2104,6 @@ function CuentaForm({ codigoMoneda = "BOB" }: { codigoMoneda?: string }) {
           <input
             type="number"
             name="saldo_inicial"
-            defaultValue={0}
             min={0}
             step="0.01"
             className={`${inputCls} pl-14 font-mono font-medium`}
@@ -2529,11 +2528,11 @@ function PrestamoForm({
       )}
 
       {/* Divulgación progresiva para opciones secundarias */}
-      <div className="pt-1 border-t border-outline/10">
+      <div className="pt-1">
         <button
           type="button"
           onClick={() => setMostrarAvanzado((v) => !v)}
-          className="flex items-center justify-between w-full py-1.5 text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+          className="w-full h-10 flex items-center justify-between gap-2 px-3.5 rounded-xl border border-dashed border-outline/25 hover:border-primary/40 hover:bg-primary/5 text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all cursor-pointer"
         >
           <span>
             {mostrarAvanzado
@@ -2587,7 +2586,7 @@ function PrestamoForm({
                     ? "O escribe otro detalle (ej. WhatsApp, Correo...)"
                     : "O escribe otro medio (ej. Cheque, Tigo Money...)"
                 }
-                className={`${inputCls} h-9 text-xs`}
+                className={`${inputCls} text-xs`}
               />
             </div>
 
@@ -2746,7 +2745,7 @@ function PrestamoForm({
                     </div>
                     {huboAmortizacion && (
                       <div className="relative flex items-center">
-                        <span className="absolute left-3 text-xs font-bold text-on-surface-variant pointer-events-none select-none">
+                        <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant pointer-events-none select-none">
                           BOB
                         </span>
                         <input
@@ -2755,8 +2754,9 @@ function PrestamoForm({
                           step="0.01"
                           value={capitalAmortizado || ""}
                           onChange={(e) => setCapitalAmortizado(e.target.value === "" ? 0 : Number(e.target.value))}
-                          placeholder="Capital ya devuelto"
-                          className={`${inputCls} pl-12 font-mono`}
+                          placeholder="0.00"
+                          aria-label="Capital ya devuelto"
+                          className={`${inputCls} pl-14 font-mono`}
                         />
                       </div>
                     )}
@@ -2770,6 +2770,8 @@ function PrestamoForm({
     </div>
   );
 }
+
+const SOFT_EASE = [0.22, 1, 0.36, 1] as const;
 
 function PagoForm({
   prestamos,
@@ -2798,6 +2800,8 @@ function PagoForm({
 
   const [prestamoId, setPrestamoId] = useState<string>(defaultLoan?.id ?? "");
   const [metodoPago, setMetodoPago] = useState("");
+  const [notas, setNotas] = useState("");
+  const [showExtras, setShowExtras] = useState(false);
   const [showPeriodPicker, setShowPeriodPicker] = useState(false);
   const [useCustomFecha, setUseCustomFecha] = useState(false);
   const [fechaEsperada, setFechaEsperada] = useState(
@@ -2921,451 +2925,640 @@ function PagoForm({
 
   const saldoRestante = Math.max(0, capitalPendiente - montoPrincipal);
 
-  const periodoActivoLabel = useMemo(() => {
-    if (!prestamoSeleccionado) return "";
-    const encontrado = prestamoSeleccionado.periodos_sugeridos?.find((p) => p.fecha === fechaEsperada);
-    if (encontrado) return encontrado.label;
-    if (prestamoSeleccionado.fecha_proximo_pago) {
-      return `Cuota del ${formatDateEs(prestamoSeleccionado.fecha_proximo_pago)}`;
-    }
-    return formatDateEs(fechaEsperada);
+  const periodoActivo = useMemo(() => {
+    if (!prestamoSeleccionado) return null;
+    return prestamoSeleccionado.periodos_sugeridos?.find((p) => p.fecha === fechaEsperada) ?? null;
   }, [prestamoSeleccionado, fechaEsperada]);
 
+  const periodoActivoLabel = useMemo(() => {
+    if (!prestamoSeleccionado) return "";
+    if (periodoActivo) {
+      return `${periodoActivo.mes_nombre} · ${formatDateEs(periodoActivo.fecha)}`;
+    }
+    return formatDateEs(fechaEsperada);
+  }, [prestamoSeleccionado, periodoActivo, fechaEsperada]);
+
+  const modoOptions = cobraInteres
+    ? ([
+        {
+          value: "interes",
+          label: "Interés",
+          icon: Percent,
+          pillCls: "bg-primary/12 border-primary/45",
+          activeTextCls: "text-primary font-bold",
+        },
+        {
+          value: "liquidar",
+          label: "Pagar todo",
+          icon: CheckCircle2,
+          pillCls: "bg-emerald-500/15 border-emerald-500/50",
+          activeTextCls: "text-emerald-700 dark:text-emerald-300 font-bold",
+        },
+        {
+          value: "personalizado",
+          label: "Otro monto",
+          icon: Banknote,
+          pillCls: "bg-blue-500/15 border-blue-500/50",
+          activeTextCls: "text-blue-700 dark:text-blue-300 font-bold",
+        },
+      ] as const)
+    : ([
+        {
+          value: "liquidar",
+          label: "Pagar todo",
+          icon: CheckCircle2,
+          pillCls: "bg-emerald-500/15 border-emerald-500/50",
+          activeTextCls: "text-emerald-700 dark:text-emerald-300 font-bold",
+        },
+        {
+          value: "personalizado",
+          label: "Otro monto",
+          icon: Banknote,
+          pillCls: "bg-blue-500/15 border-blue-500/50",
+          activeTextCls: "text-blue-700 dark:text-blue-300 font-bold",
+        },
+      ] as const);
+
   return (
-    <div className="space-y-4">
-      {/* Selector de Deudor y Préstamo */}
-      <DeudorPrestamoPicker
-        prestamos={prestamos}
-        selectedId={prestamoId}
-        onSelect={handleSelectPrestamo}
-      />
-
-      {prestamoSeleccionado && (
-        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3 sm:p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-primary shrink-0" />
-              <span>Estado del préstamo</span>
-            </span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                prestamoSeleccionado.meses_atrasados > 0
-                  ? "bg-error-container text-on-error-container"
-                  : prestamoSeleccionado.vence_hoy
-                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-              }`}
-            >
-              {prestamoSeleccionado.meses_atrasados > 0
-                ? `${prestamoSeleccionado.meses_atrasados} ${prestamoSeleccionado.meses_atrasados === 1 ? "cuota pendiente" : "cuotas pendientes"}`
-                : prestamoSeleccionado.vence_hoy
-                ? "Vence hoy"
-                : "Al día"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-            <div className="bg-surface-container-lowest/90 rounded-xl p-2 sm:p-2.5 border border-outline/10">
-              <span className="text-[10px] text-on-surface-variant block">Deuda pendiente</span>
-              <p className="text-xs sm:text-sm font-bold font-mono text-on-surface mt-0.5">{money(capitalPendiente)}</p>
-            </div>
-            <div className="bg-surface-container-lowest/90 rounded-xl p-2 sm:p-2.5 border border-outline/10">
-              <span className="text-[10px] text-on-surface-variant block">Interés del mes</span>
-              <p className="text-xs sm:text-sm font-bold font-mono text-primary mt-0.5">
-                {cobraInteres ? money(interesEstimado) : "Sin interés (de confianza)"}
-              </p>
-            </div>
-            <div className="col-span-2 sm:col-span-1 bg-surface-container-lowest/90 rounded-xl p-2 sm:p-2.5 border border-outline/10">
-              <span className="text-[10px] text-on-surface-variant block">Próximo pago acordado</span>
-              <p className="text-xs sm:text-sm font-bold text-on-surface mt-0.5">
-                {prestamoSeleccionado.fecha_proximo_pago
-                  ? formatDateEs(prestamoSeleccionado.fecha_proximo_pago)
-                  : "Al día"}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Selector Intuitivo de Tipo de Cobro */}
-      <div className="space-y-2">
-        <label className="block text-xs font-semibold text-on-surface">
-          ¿Qué tipo de cobro estás anotando?
-        </label>
-
-        {cobraInteres ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {/* Opción 1: Interés del mes */}
-            <button
-              type="button"
-              onClick={() => setModoCobro("interes")}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                modoCobro === "interes"
-                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                  : "bg-surface-container-low hover:bg-surface-container border-outline/15 text-on-surface-variant"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-on-surface whitespace-nowrap">Interés mensual</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary whitespace-nowrap shrink-0">
-                  Habitual
-                </span>
-              </div>
-              <p className="text-base font-bold font-mono text-primary">{money(interesEstimado)}</p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Paga la ganancia del mes.
-              </p>
-            </button>
-
-            {/* Opción 2: Liquidar deuda */}
-            <button
-              type="button"
-              onClick={() => setModoCobro("liquidar")}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                modoCobro === "liquidar"
-                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                  : "bg-surface-container-low hover:bg-surface-container border-outline/15 text-on-surface-variant"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-on-surface whitespace-nowrap">Pagar todo</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
-                  Total
-                </span>
-              </div>
-              <p className="text-base font-bold font-mono text-on-surface">{money(capitalPendiente + interesEstimado)}</p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Cancela la deuda completa.
-              </p>
-            </button>
-
-            {/* Opción 3: Monto personalizado */}
-            <button
-              type="button"
-              onClick={() => setModoCobro("personalizado")}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                modoCobro === "personalizado"
-                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                  : "bg-surface-container-low hover:bg-surface-container border-outline/15 text-on-surface-variant"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-on-surface whitespace-nowrap">Otro monto</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant whitespace-nowrap shrink-0">
-                  Abono
-                </span>
-              </div>
-              <p className="text-base font-bold font-mono text-on-surface">
-                {typeof montoLibre === "number" && montoLibre > 0 ? money(montoLibre) : "Ingresar"}
-              </p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Monto libre a cuenta.
-              </p>
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {/* Opción Liquidar (Sin interés) */}
-            <button
-              type="button"
-              onClick={() => setModoCobro("liquidar")}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                modoCobro === "liquidar"
-                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                  : "bg-surface-container-low hover:bg-surface-container border-outline/15 text-on-surface-variant"
-              }`}
-            >
-              <span className="text-xs font-bold text-on-surface whitespace-nowrap">Pagar toda la deuda</span>
-              <p className="text-base font-bold font-mono text-primary">{money(capitalPendiente)}</p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Devuelve todo el dinero prestado.
-              </p>
-            </button>
-
-            {/* Opción Abono Parcial (Sin interés) */}
-            <button
-              type="button"
-              onClick={() => setModoCobro("personalizado")}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                modoCobro === "personalizado"
-                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                  : "bg-surface-container-low hover:bg-surface-container border-outline/15 text-on-surface-variant"
-              }`}
-            >
-              <span className="text-xs font-bold text-on-surface whitespace-nowrap">Otro monto</span>
-              <p className="text-base font-bold font-mono text-on-surface">
-                {typeof montoLibre === "number" && montoLibre > 0 ? money(montoLibre) : "Ingresar"}
-              </p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Abono para achicar la deuda.
-              </p>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Si eligió monto personalizado: único campo numérico + distribución clara */}
-      {modoCobro === "personalizado" && (
-        <div className="rounded-2xl border border-outline/15 bg-surface-container-low/50 p-3.5 space-y-3">
-          <FormField label="¿Cuánto dinero te entregó?" required>
-            <div className="relative flex items-center">
-              <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
-                BOB
-              </span>
-              <input
-                type="number"
-                required
-                min={0.01}
-                step="0.01"
-                className={`${inputCls} pl-14 font-mono font-bold text-base`}
-                value={montoLibre}
-                onChange={(e) => {
-                  const val = e.target.value === "" ? "" : Number(e.target.value);
-                  setMontoLibre(val);
-                }}
-                placeholder="0.00"
-                autoFocus
-              />
-            </div>
-          </FormField>
-
-          {cobraInteres && (
-            <div className="space-y-1.5 pt-1 border-t border-outline/10">
-              <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
-                <span>¿Cómo quieres repartir este dinero?</span>
-                <button
-                  type="button"
-                  onClick={() => setModoAvanzado(!modoAvanzado)}
-                  className="text-primary hover:underline font-semibold cursor-pointer"
-                >
-                  {modoAvanzado ? "Modo automático" : "Repartir a mi gusto"}
-                </button>
-              </div>
-
-              {!modoAvanzado ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPrioridadAbono("interes_primero")}
-                    className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
-                      prioridadAbono === "interes_primero"
-                        ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
-                        : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    Cobrar mi ganancia ({money(interesEstimado)}) y el resto a la deuda
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPrioridadAbono("todo_capital")}
-                    className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
-                      prioridadAbono === "todo_capital"
-                        ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
-                        : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    Todo directo a bajar el dinero prestado
-                  </button>
-                </div>
-              ) : (
-                <div className="pt-1">
-                  <FormField label="¿Cuánto resta a la deuda prestada?">
-                    <input
-                      type="number"
-                      min={0}
-                      max={typeof montoLibre === "number" ? Math.min(montoLibre, capitalPendiente) : capitalPendiente}
-                      step="0.01"
-                      className={`${inputCls} font-mono`}
-                      value={manualPrincipal}
-                      onChange={(e) => setManualPrincipal(e.target.value === "" ? "" : Number(e.target.value))}
-                      placeholder="0.00"
-                    />
-                  </FormField>
-                  <p className="text-[11px] text-on-surface-variant/80 mt-1">
-                    La diferencia se anotará automáticamente como ganancia de interés.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tarjeta de Claridad Financiera: Desglose en vivo de qué pasa con el dinero */}
-      {montoTotal > 0 && (
-        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 space-y-2 text-xs">
-          <div className="flex items-center justify-between font-bold text-on-surface">
-            <span>Así se reparte este dinero:</span>
-            <span className="font-mono text-sm sm:text-base text-primary font-bold">Total: {money(montoTotal)}</span>
-          </div>
-
-          <div className="pt-2 border-t border-primary/10 space-y-1.5 text-on-surface-variant">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0" />
-                <span>Resta a lo que te debe:</span>
-              </span>
-              <span className="font-mono font-bold text-on-surface">{money(montoPrincipal)}</span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500 inline-block shrink-0" />
-                <span>Tu ganancia (interés):</span>
-              </span>
-              <span className="font-mono font-bold text-primary">{money(montoInteres)}</span>
-            </div>
-
-            <div className="flex items-center justify-between pt-1.5 border-t border-primary/10 font-medium">
-              <span>Le queda debiendo:</span>
-              <span className="font-mono font-bold text-on-surface">{money(saldoRestante)}</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Inputs ocultos sincronizados que envían los valores exactos a la acción */}
-      <input type="hidden" name="prestamo_id" value={prestamoId} />
-      <input type="hidden" name="monto_total" value={montoTotal} />
-      <input type="hidden" name="monto_principal" value={montoPrincipal} />
-      <input type="hidden" name="monto_interes" value={montoInteres} />
-
-      {/* Fecha de cobro y Período al que aplica */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-        <FormField label="Fecha de cobro" hint="Hoy" required>
-          <DateField name="recibido_en" required defaultValue={getLocalDateString()} />
-        </FormField>
-
-        {prestamoSeleccionado ? (
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <label className="block text-xs font-semibold text-on-surface whitespace-nowrap">
-                Mes o cuota que cubre
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowPeriodPicker(!showPeriodPicker)}
-                className="text-primary hover:underline font-semibold text-[11px] shrink-0 cursor-pointer"
-              >
-                {showPeriodPicker ? "Cerrar" : "Cambiar"}
-              </button>
-            </div>
-
-            <div className="h-10 px-3 rounded-xl border border-outline/15 bg-surface-container-low flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-1.5 text-on-surface truncate">
-                <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span className="font-semibold truncate">{periodoActivoLabel || formatDateEs(fechaEsperada)}</span>
-              </span>
-            </div>
-
-            {showPeriodPicker && (
-              <div className="pt-1 space-y-1.5 animate-fade-in">
-                <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
-                  <span>Seleccionar:</span>
-                  <button
-                    type="button"
-                    onClick={() => setUseCustomFecha(!useCustomFecha)}
-                    className="text-primary hover:underline font-medium cursor-pointer"
-                  >
-                    {useCustomFecha ? "Sugeridos" : "Fecha libre"}
-                  </button>
-                </div>
-
-                {!useCustomFecha &&
-                prestamoSeleccionado.periodos_sugeridos &&
-                prestamoSeleccionado.periodos_sugeridos.length > 0 ? (
-                  <select
-                    value={fechaEsperada}
-                    onChange={(e) => {
-                      if (e.target.value === "__custom__") {
-                        setUseCustomFecha(true);
-                      } else {
-                        setFechaEsperada(e.target.value);
-                      }
-                    }}
-                    className={selectCls}
-                  >
-                    {prestamoSeleccionado.periodos_sugeridos.map((per) => (
-                      <option key={per.fecha} value={per.fecha}>
-                        {per.label}
-                      </option>
-                    ))}
-                    <option value="__custom__">🗓️ Elegir otra fecha en calendario...</option>
-                  </select>
-                ) : (
-                  <DateField name="_fecha_esperada_custom" value={fechaEsperada} onChange={setFechaEsperada} />
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <FormField label="Mes o cuota que cubre">
-            <div className="h-10 px-3.5 rounded-xl border border-outline/15 bg-surface-container-low flex items-center text-xs text-on-surface-variant/60">
-              Selecciona un préstamo primero
-            </div>
-          </FormField>
-        )}
-
+    <MotionConfig reducedMotion="user">
+      <div className="flex flex-col">
+        {/* Inputs ocultos sincronizados que envían los 9 campos exactos sin duplicados */}
+        <input type="hidden" name="prestamo_id" value={prestamoId} />
+        <input type="hidden" name="monto_total" value={montoTotal} />
+        <input type="hidden" name="monto_principal" value={montoPrincipal} />
+        <input type="hidden" name="monto_interes" value={montoInteres} />
         <input type="hidden" name="fecha_esperada" value={fechaEsperada} />
-      </div>
+        <input type="hidden" name="metodo_pago" value={metodoPago} />
+        <input type="hidden" name="notas" value={notas} />
 
-      {/* Cuenta de destino */}
-      <FormField label="¿Dónde guardaste este dinero?" required>
-        <select name="cuenta_dinero_id" required className={selectCls}>
-          <option value="">— Elige dónde guardarlo —</option>
-          {cuentas.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre} (Tiene: {money(Number(c.saldo || 0))})
-            </option>
-          ))}
-        </select>
-      </FormField>
+        {/* Selector de Deudor y Préstamo */}
+        <DeudorPrestamoPicker
+          prestamos={prestamos}
+          selectedId={prestamoId}
+          onSelect={handleSelectPrestamo}
+        />
 
-      {/* Método de pago */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-on-surface">¿Cómo te pagó?</label>
-          <span className="text-[11px] text-on-surface-variant">Opcional</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {["Efectivo en mano", "Transferencia bancaria", "Pago QR", "Depósito"].map((m) => {
-            const active = metodoPago === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMetodoPago(active ? "" : m)}
-                className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  active
-                    ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
-                    : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border-outline/15"
+        {/* Resumen compacto del préstamo en una sola línea */}
+        <AnimatePresence mode="wait" initial={false}>
+          {prestamoSeleccionado && (
+            <motion.div
+              key={prestamoSeleccionado.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: SOFT_EASE }}
+              className="mt-2.5 min-h-10 px-3.5 py-2 rounded-xl bg-surface-container-low/60 border border-outline/20 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-on-surface-variant min-w-0">
+                <HandCoins className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>
+                  Deuda{" "}
+                  <strong className="font-mono font-semibold text-on-surface">
+                    {money(capitalPendiente)}
+                  </strong>
+                </span>
+                <span aria-hidden="true" className="text-outline/50">·</span>
+                <span>
+                  {cobraInteres ? (
+                    <>
+                      Interés{" "}
+                      <strong className="font-mono font-semibold text-primary">
+                        {money(interesEstimado)}/mes
+                      </strong>
+                    </>
+                  ) : (
+                    "Sin interés"
+                  )}
+                </span>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                  prestamoSeleccionado.meses_atrasados > 0
+                    ? "bg-error-container text-on-error-container"
+                    : prestamoSeleccionado.vence_hoy
+                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                 }`}
               >
-                {m}
-              </button>
-            );
-          })}
-        </div>
-        <input
-          type="text"
-          name="metodo_pago"
-          value={metodoPago}
-          onChange={(e) => setMetodoPago(e.target.value)}
-          placeholder="O escribe otro medio (ej. Tigo Money, cheque...)"
-          className={`${inputCls} h-9 text-xs`}
-        />
-      </div>
+                {prestamoSeleccionado.meses_atrasados > 0
+                  ? `${prestamoSeleccionado.meses_atrasados} ${prestamoSeleccionado.meses_atrasados === 1 ? "pendiente" : "pendientes"}`
+                  : prestamoSeleccionado.vence_hoy
+                  ? "Vence hoy"
+                  : "Al día"}
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      {/* Notas */}
-      <FormField label="Notas o detalle" hint="Opcional">
-        <textarea
-          name="notas"
-          rows={2}
-          className={`${inputCls} h-auto py-2 resize-none`}
-          placeholder="Ej. Pagó en efectivo, número de comprobante..."
-        />
-      </FormField>
-    </div>
+        {/* Segmented Control semántico para Tipo de cobro */}
+        <div className="pt-3.5 space-y-1.5">
+          <label className="block text-xs font-semibold text-on-surface">Tipo de cobro</label>
+          <div
+            className={`grid ${cobraInteres ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"} gap-1.5 p-1 bg-surface-container-low rounded-xl border border-outline/15`}
+          >
+            {modoOptions.map((opt) => {
+              const Icon = opt.icon;
+              const active = modoCobro === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setModoCobro(opt.value)}
+                  className={`relative flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs transition-colors duration-200 cursor-pointer select-none ${
+                    cobraInteres && opt.value === "personalizado" ? "col-span-2 sm:col-span-1" : ""
+                  } ${
+                    active
+                      ? opt.activeTextCls
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="pago-modo-cobro-pill"
+                      transition={{ duration: 0.22, ease: SOFT_EASE }}
+                      className={`absolute inset-0 rounded-lg border shadow-xs ${opt.pillCls}`}
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 shrink-0 relative z-10" />
+                  <span className="relative z-10 truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Sección colapsable para "Otro monto" */}
+        <AnimatePresence initial={false}>
+          {modoCobro === "personalizado" && (
+            <motion.div
+              key="pago-personalizado"
+              initial={{ opacity: 0, height: 0, y: -4 }}
+              animate={{ opacity: 1, height: "auto", y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -4 }}
+              transition={{ duration: 0.22, ease: SOFT_EASE }}
+              className="overflow-hidden -mx-0.5 px-0.5"
+            >
+              <div className="pt-3.5">
+                <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-3 space-y-2.5">
+                  <FormField label="¿Cuánto recibiste?" required>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
+                        BOB
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        min={0.01}
+                        step="0.01"
+                        className={`${inputCls} pl-14 font-mono font-semibold text-base`}
+                        value={montoLibre}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? "" : Number(e.target.value);
+                          setMontoLibre(val);
+                        }}
+                        placeholder="0.00"
+                        autoFocus
+                      />
+                    </div>
+                  </FormField>
+
+                  {cobraInteres && (
+                    <div className="space-y-2 pt-2 border-t border-blue-500/15">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-on-surface-variant">
+                        <span className="font-medium">Reparto del monto</span>
+                        <button
+                          type="button"
+                          onClick={() => setModoAvanzado(!modoAvanzado)}
+                          className="text-primary hover:underline font-semibold cursor-pointer"
+                        >
+                          {modoAvanzado ? "Automático" : "Personalizar"}
+                        </button>
+                      </div>
+
+                      <AnimatePresence mode="wait" initial={false}>
+                        {!modoAvanzado ? (
+                          <motion.div
+                            key="auto"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: SOFT_EASE }}
+                            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container-low/80 border border-outline/15 text-xs"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setPrioridadAbono("interes_primero")}
+                              className={`relative py-1.5 px-2.5 rounded-lg text-center transition-colors duration-200 cursor-pointer font-medium ${
+                                prioridadAbono === "interes_primero"
+                                  ? "text-primary font-semibold"
+                                  : "text-on-surface-variant hover:text-on-surface"
+                              }`}
+                            >
+                              {prioridadAbono === "interes_primero" && (
+                                <motion.span
+                                  layoutId="pago-prioridad-abono-pill"
+                                  transition={{ duration: 0.2, ease: SOFT_EASE }}
+                                  className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-2xs"
+                                />
+                              )}
+                              <span className="relative z-10">Interés primero</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPrioridadAbono("todo_capital")}
+                              className={`relative py-1.5 px-2.5 rounded-lg text-center transition-colors duration-200 cursor-pointer font-medium ${
+                                prioridadAbono === "todo_capital"
+                                  ? "text-primary font-semibold"
+                                  : "text-on-surface-variant hover:text-on-surface"
+                              }`}
+                            >
+                              {prioridadAbono === "todo_capital" && (
+                                <motion.span
+                                  layoutId="pago-prioridad-abono-pill"
+                                  transition={{ duration: 0.2, ease: SOFT_EASE }}
+                                  className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-2xs"
+                                />
+                              )}
+                              <span className="relative z-10">Todo a capital</span>
+                            </button>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="manual"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: SOFT_EASE }}
+                          >
+                            <FormField label="Cuánto va a capital" hint="El resto va a interés">
+                              <div className="relative flex items-center">
+                                <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
+                                  BOB
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={
+                                    typeof montoLibre === "number"
+                                      ? Math.min(montoLibre, capitalPendiente)
+                                      : capitalPendiente
+                                  }
+                                  step="0.01"
+                                  className={`${inputCls} pl-14 font-mono`}
+                                  value={manualPrincipal}
+                                  onChange={(e) =>
+                                    setManualPrincipal(e.target.value === "" ? "" : Number(e.target.value))
+                                  }
+                                  placeholder="0.00"
+                                />
+                              </div>
+                            </FormField>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Tarjeta compacta de resumen del cobro */}
+        <AnimatePresence initial={false}>
+          {montoTotal > 0 && (
+            <motion.div
+              key="pago-resumen"
+              initial={{ opacity: 0, height: 0, y: -4 }}
+              animate={{ opacity: 1, height: "auto", y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: SOFT_EASE }}
+              className="overflow-hidden -mx-0.5 px-0.5"
+            >
+              <div className="pt-3">
+                <div className="rounded-xl border border-outline/15 bg-surface-container-low/50 p-2.5 sm:p-3 text-xs">
+                  <motion.div
+                    key={`${prestamoId}-${modoCobro}`}
+                    initial={{ opacity: 0.45, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, ease: SOFT_EASE }}
+                    className="space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-on-surface-variant">Resumen del cobro</span>
+                      <span className="px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary font-mono font-bold text-xs sm:text-sm shrink-0">
+                        {money(montoTotal)}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`grid gap-2 pt-2 border-t border-outline/10 ${
+                        cobraInteres || montoInteres > 0 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                          <span>Capital</span>
+                        </span>
+                        <p className="font-mono font-semibold text-on-surface mt-0.5 truncate">
+                          {money(montoPrincipal)}
+                        </p>
+                      </div>
+
+                      {(cobraInteres || montoInteres > 0) && (
+                        <div className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                            <span>Interés</span>
+                          </span>
+                          <p className="font-mono font-semibold text-on-surface mt-0.5 truncate">
+                            {money(montoInteres)}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className={`min-w-0 ${cobraInteres || montoInteres > 0 ? "col-span-2 sm:col-span-1" : ""}`}>
+                        <span className="block text-[11px] text-on-surface-variant">Saldo restante</span>
+                        <p className="font-mono font-semibold text-on-surface mt-0.5 truncate">
+                          {money(saldoRestante)}
+                        </p>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Fila principal: Cuenta destino + Fecha de cobro */}
+        <div className="pt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <FormField label="¿A qué cuenta entra?" required>
+            <select name="cuenta_dinero_id" required className={selectCls}>
+              <option value="">— Elige dónde guardarlo —</option>
+              {cuentas.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre} (Tiene: {money(Number(c.saldo || 0))})
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Fecha de cobro" required>
+            <DateField name="recibido_en" required defaultValue={getLocalDateString()} />
+          </FormField>
+        </div>
+
+        {/* Fila compacta de cuota / período con cuadrícula visual */}
+        {prestamoSeleccionado && (
+          <div className="pt-3">
+            <button
+              type="button"
+              onClick={() => setShowPeriodPicker(!showPeriodPicker)}
+              className={`w-full h-10 px-3.5 rounded-xl border transition-all flex items-center justify-between gap-2 text-xs cursor-pointer group ${
+                showPeriodPicker
+                  ? "border-primary/50 bg-primary/5"
+                  : "border-outline/20 bg-surface-container-low/40 hover:bg-primary/5 hover:border-primary/40"
+              }`}
+            >
+              <span className="flex items-center gap-1.5 min-w-0 text-on-surface-variant">
+                <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="shrink-0">Cuota:</span>
+                <span className="font-semibold text-on-surface truncate capitalize">
+                  {periodoActivoLabel || formatDateEs(fechaEsperada)}
+                </span>
+                {periodoActivo?.estado === "vencido" && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 shrink-0">
+                    Atrasada
+                  </span>
+                )}
+                {periodoActivo?.estado === "hoy" && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                    Hoy
+                  </span>
+                )}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary group-hover:bg-primary/20 font-semibold text-[11px] transition-colors shrink-0">
+                {showPeriodPicker ? "Listo" : "Cambiar"}
+              </span>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {showPeriodPicker && (
+                <motion.div
+                  key="pago-period-picker"
+                  initial={{ opacity: 0, height: 0, y: -4 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  exit={{ opacity: 0, height: 0, y: -4 }}
+                  transition={{ duration: 0.22, ease: SOFT_EASE }}
+                  className="overflow-hidden -mx-0.5 px-0.5"
+                >
+                  <div className="pt-2">
+                    <div className="rounded-xl border border-outline/15 bg-surface-container-low/40 p-2.5">
+                      <AnimatePresence mode="wait" initial={false}>
+                        {!useCustomFecha &&
+                        prestamoSeleccionado.periodos_sugeridos &&
+                        prestamoSeleccionado.periodos_sugeridos.length > 0 ? (
+                          <motion.div
+                            key="grid"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: SOFT_EASE }}
+                            className="max-h-48 overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-3 gap-1.5"
+                          >
+                            {prestamoSeleccionado.periodos_sugeridos.map((per) => {
+                              const selected = fechaEsperada === per.fecha;
+                              const dotCls =
+                                per.estado === "vencido"
+                                  ? "bg-rose-500"
+                                  : per.estado === "hoy"
+                                  ? "bg-amber-500"
+                                  : per.estado === "proximo"
+                                  ? "bg-primary"
+                                  : "bg-outline/50";
+                              const activeCls =
+                                per.estado === "vencido"
+                                  ? "bg-rose-500/12 border-rose-500/50 text-rose-700 dark:text-rose-300"
+                                  : per.estado === "hoy"
+                                  ? "bg-amber-500/12 border-amber-500/50 text-amber-700 dark:text-amber-300"
+                                  : "bg-primary/12 border-primary/50 text-primary";
+                              const statusText =
+                                per.estado === "vencido"
+                                  ? `Atraso ${per.dias_diferencia}d`
+                                  : per.estado === "hoy"
+                                  ? "Vence hoy"
+                                  : per.estado === "proximo"
+                                  ? "Próxima"
+                                  : "Adelanto";
+                              const statusTextCls = selected
+                                ? "opacity-90 font-semibold"
+                                : per.estado === "vencido"
+                                ? "text-rose-600 dark:text-rose-400 font-medium"
+                                : per.estado === "hoy"
+                                ? "text-amber-600 dark:text-amber-400 font-medium"
+                                : "text-on-surface-variant";
+
+                              return (
+                                <button
+                                  key={per.fecha}
+                                  type="button"
+                                  onClick={() => {
+                                    setFechaEsperada(per.fecha);
+                                    setShowPeriodPicker(false);
+                                  }}
+                                  className={`p-2 rounded-xl border text-left transition-colors cursor-pointer select-none ${
+                                    selected
+                                      ? `${activeCls} shadow-2xs`
+                                      : "bg-surface-container-lowest border-outline/15 text-on-surface hover:border-outline/35 hover:bg-surface-container-low"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-xs font-semibold truncate capitalize">
+                                      {per.mes_nombre}
+                                    </span>
+                                    {selected ? (
+                                      <Check className="w-3 h-3 shrink-0" />
+                                    ) : (
+                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}`} />
+                                    )}
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1 mt-1 text-[10px]">
+                                    <span className={selected ? "opacity-85" : "text-on-surface-variant"}>
+                                      Día {Number(per.fecha.slice(-2))}
+                                    </span>
+                                    <span className={`truncate ${statusTextCls}`}>{statusText}</span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+
+                            <button
+                              type="button"
+                              onClick={() => setUseCustomFecha(true)}
+                              className="border border-dashed border-outline/30 bg-transparent hover:bg-surface-container-lowest hover:border-primary/40 text-on-surface-variant hover:text-primary rounded-xl p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors cursor-pointer min-h-[54px]"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              <span>Otra fecha</span>
+                            </button>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="custom"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: SOFT_EASE }}
+                            className="space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-on-surface-variant px-0.5">
+                              <span className="font-medium">Fecha personalizada</span>
+                              {prestamoSeleccionado.periodos_sugeridos &&
+                                prestamoSeleccionado.periodos_sugeridos.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setUseCustomFecha(false)}
+                                    className="text-primary hover:underline font-semibold cursor-pointer"
+                                  >
+                                    ← Ver cuotas
+                                  </button>
+                                )}
+                            </div>
+                            <DateField
+                              name="_fecha_esperada_custom"
+                              value={fechaEsperada}
+                              onChange={setFechaEsperada}
+                            />
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {/* Detalles opcionales colapsables: Método de pago y nota */}
+        <div className="pt-3">
+          <button
+            type="button"
+            onClick={() => setShowExtras(!showExtras)}
+            className="w-full h-10 flex items-center justify-between gap-2 px-3.5 rounded-xl border border-dashed border-outline/25 hover:border-primary/40 hover:bg-primary/5 text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all cursor-pointer"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="truncate">+ Método de pago o nota (opcional)</span>
+              {!showExtras && (metodoPago || notas) && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant truncate max-w-[140px]">
+                  {[metodoPago, notas ? "Con nota" : ""].filter(Boolean).join(" · ")}
+                </span>
+              )}
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                showExtras ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          <AnimatePresence initial={false}>
+            {showExtras && (
+              <motion.div
+                key="pago-extras"
+                initial={{ opacity: 0, height: 0, y: -4 }}
+                animate={{ opacity: 1, height: "auto", y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: SOFT_EASE }}
+                className="overflow-hidden -mx-0.5 px-0.5"
+              >
+                <div className="pt-2.5 space-y-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["Efectivo en mano", "Transferencia bancaria", "Pago QR", "Depósito"].map((m) => {
+                      const active = metodoPago === m;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setMetodoPago(active ? "" : m)}
+                          className={`text-xs px-2.5 py-1 rounded-lg border transition-colors duration-200 cursor-pointer ${
+                            active
+                              ? "bg-primary text-on-primary border-primary font-semibold"
+                              : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border-outline/15"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={metodoPago}
+                      onChange={(e) => setMetodoPago(e.target.value)}
+                      placeholder="Otro medio (ej. Tigo Money, cheque...)"
+                      aria-label="Método de pago"
+                      className={`${inputCls} text-xs`}
+                    />
+                    <input
+                      type="text"
+                      value={notas}
+                      onChange={(e) => setNotas(e.target.value)}
+                      placeholder="Nota o comprobante (opcional)"
+                      aria-label="Notas o detalle"
+                      className={`${inputCls} text-xs`}
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </MotionConfig>
   );
 }
 
@@ -3391,25 +3584,29 @@ const MOV_TYPES = [
     value: "ingreso",
     label: "Entró dinero",
     icon: ArrowDownLeft,
-    activeCls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/50 font-bold",
+    pillCls: "bg-emerald-500/15 border-emerald-500/50",
+    activeTextCls: "text-emerald-700 dark:text-emerald-300 font-bold",
   },
   {
     value: "gasto",
     label: "Salió dinero",
     icon: ArrowUpRight,
-    activeCls: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/50 font-bold",
+    pillCls: "bg-rose-500/15 border-rose-500/50",
+    activeTextCls: "text-rose-700 dark:text-rose-300 font-bold",
   },
   {
     value: "transferencia",
     label: "Pasar dinero",
     icon: ArrowLeftRight,
-    activeCls: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/50 font-bold",
+    pillCls: "bg-blue-500/15 border-blue-500/50",
+    activeTextCls: "text-blue-700 dark:text-blue-300 font-bold",
   },
   {
     value: "ajuste",
     label: "Corregir saldo",
     icon: Scale,
-    activeCls: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/50 font-bold",
+    pillCls: "bg-amber-500/15 border-amber-500/50",
+    activeTextCls: "text-amber-700 dark:text-amber-300 font-bold",
   },
 ] as const;
 
@@ -3438,217 +3635,290 @@ function MovimientoForm({
   }, [tipo, categoriasDelTipo]);
 
   return (
-    <div className="space-y-4">
-      {/* Selector de Tipo en Segmented Control Tabs */}
-      <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-on-surface">¿Qué movimiento quieres hacer?</label>
-        <input type="hidden" name="tipo" value={tipo} />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-surface-container-low rounded-xl border border-outline/15">
-          {MOV_TYPES.map(({ value, label, icon: Icon, activeCls }) => {
-            const active = tipo === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => {
-                  setTipo(value);
-                  setCategoriaNombre("");
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs transition-all cursor-pointer select-none border ${
-                  active
-                    ? `${activeCls} shadow-xs`
-                    : "border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Si es Corregir saldo (Ajuste), elegir si faltaba sumar o restar */}
-      {tipo === "ajuste" && (
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
-          <label className="block text-xs font-semibold text-on-surface">¿Qué pasó con el saldo de esta cuenta?</label>
-          <input type="hidden" name="ajuste_sentido" value={ajusteSentido} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setAjusteSentido("sumar")}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer text-left ${
-                ajusteSentido === "sumar"
-                  ? "bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-2xs"
-                  : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              + Me faltaba sumar dinero
-            </button>
-            <button
-              type="button"
-              onClick={() => setAjusteSentido("restar")}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer text-left ${
-                ajusteSentido === "restar"
-                  ? "bg-rose-500/15 border-rose-500 text-rose-700 dark:text-rose-300 shadow-2xs"
-                  : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              - Me faltaba restar dinero
-            </button>
-          </div>
-        </div>
-      )}
-      {tipo !== "ajuste" && <input type="hidden" name="ajuste_sentido" value="" />}
-
-      {/* Monto y Fecha */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FormField label="¿Cuánto dinero?" required>
-          <div className="relative flex items-center">
-            <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
-              BOB
-            </span>
-            <input
-              type="number"
-              name="monto"
-              required
-              min={0.01}
-              step="0.01"
-              className={`${inputCls} pl-14 font-mono font-semibold text-base`}
-              placeholder="0.00"
-              autoFocus
-            />
-          </div>
-        </FormField>
-
-        <FormField label="¿Qué día fue?" required>
-          <DateField name="ocurrido_en" required defaultValue={getLocalDateString()} />
-        </FormField>
-      </div>
-
-      {/* Cuentas de origen y destino */}
-      {tipo === "transferencia" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-blue-500/20 bg-blue-500/5">
-          <FormField label="¿De qué cuenta sale?" required>
-            <select
-              name="cuenta_dinero_id"
-              required
-              className={selectCls}
-              value={cuentaOrigenId}
-              onChange={(e) => setCuentaOrigenId(e.target.value)}
-            >
-              <option value="">— Elige origen —</option>
-              {cuentas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre} (Tiene: {money(c.saldo)})
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="¿A qué cuenta entra?" required>
-            <select name="cuenta_destino_id" required className={selectCls} defaultValue="">
-              <option value="" disabled>
-                — Elige destino —
-              </option>
-              {cuentas
-                .filter((c) => c.id !== cuentaOrigenId)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre} (Tiene: {money(c.saldo)})
-                  </option>
-                ))}
-            </select>
-          </FormField>
-        </div>
-      ) : (
-        <div>
-          <FormField
-            label={
-              tipo === "ajuste"
-                ? "¿Qué cuenta vas a corregir?"
-                : tipo === "ingreso"
-                ? "¿A qué cuenta entra el dinero?"
-                : "¿De qué cuenta sale el dinero?"
-            }
-            required
-          >
-            <select
-              name="cuenta_dinero_id"
-              required
-              className={selectCls}
-              value={cuentaOrigenId}
-              onChange={(e) => setCuentaOrigenId(e.target.value)}
-            >
-              <option value="">— Elige una cuenta —</option>
-              {cuentas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre} (Tiene: {money(c.saldo)})
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <input type="hidden" name="cuenta_destino_id" value="" />
-        </div>
-      )}
-
-      {/* Categoría (solo para ingresos y gastos) */}
-      {(tipo === "ingreso" || tipo === "gasto") && (
-        <FormField label="Categoría" hint="Opcional">
-          <div className="space-y-2">
-            <div className="relative flex items-center">
-              <Tag className="w-3.5 h-3.5 text-outline absolute left-3.5 pointer-events-none" />
-              <input
-                type="text"
-                name="categoria_nombre"
-                value={categoriaNombre}
-                onChange={(e) => setCategoriaNombre(e.target.value)}
-                className={`${inputCls} pl-9`}
-                placeholder="Escribe o elige abajo..."
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {sugerenciasRapidas.slice(0, 6).map((cat) => (
+    <MotionConfig reducedMotion="user">
+      <div className="flex flex-col">
+        {/* Selector de Tipo en Segmented Control Tabs */}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-on-surface">¿Qué movimiento quieres hacer?</label>
+          <input type="hidden" name="tipo" value={tipo} />
+          <input type="hidden" name="ajuste_sentido" value={tipo === "ajuste" ? ajusteSentido : ""} />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-surface-container-low rounded-xl border border-outline/15">
+            {MOV_TYPES.map(({ value, label, icon: Icon, pillCls, activeTextCls }) => {
+              const active = tipo === value;
+              return (
                 <button
-                  key={cat}
+                  key={value}
                   type="button"
-                  onClick={() => setCategoriaNombre(cat === categoriaNombre ? "" : cat)}
-                  className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                    categoriaNombre === cat
-                      ? "bg-primary text-on-primary border-primary font-semibold"
-                      : "bg-surface-container-low text-on-surface-variant hover:text-on-surface border-outline/15"
+                  onClick={() => {
+                    setTipo(value);
+                    setCategoriaNombre("");
+                  }}
+                  className={`relative flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs transition-colors duration-200 cursor-pointer select-none ${
+                    active
+                      ? activeTextCls
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60"
                   }`}
                 >
-                  {cat}
+                  {active && (
+                    <motion.span
+                      layoutId="movimiento-tipo-active-pill"
+                      transition={{ duration: 0.22, ease: SOFT_EASE }}
+                      className={`absolute inset-0 rounded-lg border shadow-xs ${pillCls}`}
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 shrink-0 relative z-10" />
+                  <span className="relative z-10">{label}</span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
-        </FormField>
-      )}
+        </div>
 
-      {/* Descripción o Justificación */}
-      <FormField
-        label={tipo === "ajuste" ? "¿Por qué haces esta corrección?" : "Detalle o motivo"}
-        hint={tipo === "ajuste" ? "Obligatorio" : "Opcional"}
-        required={tipo === "ajuste"}
-      >
-        <input
-          type="text"
-          name="descripcion"
-          required={tipo === "ajuste"}
-          className={inputCls}
-          placeholder={
-            tipo === "ajuste"
-              ? "Ej. Conté mal el dinero en mano o error al tipear..."
-              : tipo === "transferencia"
-              ? "Ej. Retiro de cajero, traspaso del mes..."
-              : tipo === "ingreso"
-              ? "Ej. Sueldo, honorarios, venta de hoy..."
-              : "Ej. Pago de luz, compras del mes, transporte..."
-          }
-        />
-      </FormField>
-    </div>
+        {/* Si es Corregir saldo (Ajuste), elegir si faltaba sumar o restar */}
+        <AnimatePresence initial={false}>
+          {tipo === "ajuste" && (
+            <motion.div
+              key="ajuste-sentido"
+              initial={{ opacity: 0, height: 0, y: -6 }}
+              animate={{ opacity: 1, height: "auto", y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: SOFT_EASE }}
+              className="overflow-hidden -mx-0.5 px-0.5"
+            >
+              <div className="pt-4">
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
+                  <label className="block text-xs font-semibold text-on-surface">
+                    ¿Qué pasó con el saldo de esta cuenta?
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAjusteSentido("sumar")}
+                      className={`relative py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-200 cursor-pointer text-left ${
+                        ajusteSentido === "sumar"
+                          ? "border-transparent text-emerald-700 dark:text-emerald-300"
+                          : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {ajusteSentido === "sumar" && (
+                        <motion.span
+                          layoutId="movimiento-ajuste-sentido-pill"
+                          transition={{ duration: 0.22, ease: SOFT_EASE }}
+                          className="absolute inset-0 rounded-lg bg-emerald-500/15 border border-emerald-500 shadow-2xs"
+                        />
+                      )}
+                      <span className="relative z-10">+ Me faltaba sumar dinero</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAjusteSentido("restar")}
+                      className={`relative py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-200 cursor-pointer text-left ${
+                        ajusteSentido === "restar"
+                          ? "border-transparent text-rose-700 dark:text-rose-300"
+                          : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {ajusteSentido === "restar" && (
+                        <motion.span
+                          layoutId="movimiento-ajuste-sentido-pill"
+                          transition={{ duration: 0.22, ease: SOFT_EASE }}
+                          className="absolute inset-0 rounded-lg bg-rose-500/15 border border-rose-500 shadow-2xs"
+                        />
+                      )}
+                      <span className="relative z-10">- Me faltaba restar dinero</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Monto y Fecha */}
+        <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <FormField label="¿Cuánto dinero?" required>
+            <div className="relative flex items-center">
+              <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
+                BOB
+              </span>
+              <input
+                type="number"
+                name="monto"
+                required
+                min={0.01}
+                step="0.01"
+                className={`${inputCls} pl-14 font-mono font-semibold text-base`}
+                placeholder="0.00"
+                autoFocus
+              />
+            </div>
+          </FormField>
+
+          <FormField label="¿Qué día fue?" required>
+            <DateField name="ocurrido_en" required defaultValue={getLocalDateString()} />
+          </FormField>
+        </div>
+
+        {/* Cuentas de origen y destino */}
+        <div className="pt-4">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={tipo}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: SOFT_EASE }}
+            >
+              {tipo === "transferencia" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-blue-500/20 bg-blue-500/5">
+                  <FormField label="¿De qué cuenta sale?" required>
+                    <select
+                      name="cuenta_dinero_id"
+                      required
+                      className={selectCls}
+                      value={cuentaOrigenId}
+                      onChange={(e) => setCuentaOrigenId(e.target.value)}
+                    >
+                      <option value="">— Elige origen —</option>
+                      {cuentas.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre} (Tiene: {money(c.saldo)})
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="¿A qué cuenta entra?" required>
+                    <select name="cuenta_destino_id" required className={selectCls} defaultValue="">
+                      <option value="" disabled>
+                        — Elige destino —
+                      </option>
+                      {cuentas
+                        .filter((c) => c.id !== cuentaOrigenId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre} (Tiene: {money(c.saldo)})
+                          </option>
+                        ))}
+                    </select>
+                  </FormField>
+                </div>
+              ) : (
+                <div>
+                  <FormField
+                    label={
+                      tipo === "ajuste"
+                        ? "¿Qué cuenta vas a corregir?"
+                        : tipo === "ingreso"
+                        ? "¿A qué cuenta entra el dinero?"
+                        : "¿De qué cuenta sale el dinero?"
+                    }
+                    required
+                  >
+                    <select
+                      name="cuenta_dinero_id"
+                      required
+                      className={selectCls}
+                      value={cuentaOrigenId}
+                      onChange={(e) => setCuentaOrigenId(e.target.value)}
+                    >
+                      <option value="">— Elige una cuenta —</option>
+                      {cuentas.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre} (Tiene: {money(c.saldo)})
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <input type="hidden" name="cuenta_destino_id" value="" />
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Categoría (solo para ingresos y gastos) */}
+        <AnimatePresence initial={false}>
+          {(tipo === "ingreso" || tipo === "gasto") && (
+            <motion.div
+              key="categoria-section"
+              initial={{ opacity: 0, height: 0, y: -6 }}
+              animate={{ opacity: 1, height: "auto", y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: SOFT_EASE }}
+              className="overflow-hidden -mx-0.5 px-0.5"
+            >
+              <div className="pt-4">
+                <FormField label="Categoría" hint="Opcional">
+                  <div className="space-y-2">
+                    <div className="relative flex items-center">
+                      <Tag className="w-3.5 h-3.5 text-outline absolute left-3.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        name="categoria_nombre"
+                        value={categoriaNombre}
+                        onChange={(e) => setCategoriaNombre(e.target.value)}
+                        className={`${inputCls} pl-9`}
+                        placeholder="Escribe o elige abajo..."
+                      />
+                    </div>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={tipo}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: SOFT_EASE }}
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        {sugerenciasRapidas.slice(0, 6).map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setCategoriaNombre(cat === categoriaNombre ? "" : cat)}
+                            className={`text-xs px-2.5 py-1 rounded-lg border transition-colors duration-200 cursor-pointer ${
+                              categoriaNombre === cat
+                                ? "bg-primary text-on-primary border-primary font-semibold"
+                                : "bg-surface-container-low text-on-surface-variant hover:text-on-surface border-outline/15"
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                </FormField>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Descripción o Justificación */}
+        <div className="pt-4">
+          <FormField
+            label={tipo === "ajuste" ? "¿Por qué haces esta corrección?" : "Detalle o motivo"}
+            hint={tipo === "ajuste" ? "Obligatorio" : "Opcional"}
+            required={tipo === "ajuste"}
+          >
+            <input
+              type="text"
+              name="descripcion"
+              required={tipo === "ajuste"}
+              className={inputCls}
+              placeholder={
+                tipo === "ajuste"
+                  ? "Ej. Conté mal el dinero en mano o error al tipear..."
+                  : tipo === "transferencia"
+                  ? "Ej. Retiro de cajero, traspaso del mes..."
+                  : tipo === "ingreso"
+                  ? "Ej. Sueldo, honorarios, venta de hoy..."
+                  : "Ej. Pago de luz, compras del mes, transporte..."
+              }
+            />
+          </FormField>
+        </div>
+      </div>
+    </MotionConfig>
   );
 }
