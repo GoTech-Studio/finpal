@@ -2,30 +2,25 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { SlidersHorizontal, Minus, Plus, Scale } from "lucide-react";
 import {
-  PieChart,
-  Sparkles,
-  Home,
-  PartyPopper,
-  PiggyBank,
-  Check,
-  RotateCcw,
-  SlidersHorizontal,
-  DollarSign,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  CheckSquare,
-  Square,
-  X,
-  WalletCards,
-} from "lucide-react";
-import { money, useDashboard, type Movimiento, type Pago } from "@/lib/dashboard-context";
+  money,
+  rel,
+  useDashboard,
+  type Movimiento,
+  type Pago,
+} from "@/lib/dashboard-context";
+import { useEspacio } from "@/lib/espacio-context";
 import { formatMonthYear, getLocalDateString } from "@/lib/format-date";
 
 export type BudgetModelKey = "50_30_20" | "60_20_20" | "custom";
-export type BudgetBaseMode = "smart" | "fixed";
-export type LoanInterestMode = "interest_only" | "full" | "projected" | "none";
+type BucketKey = "needs" | "wants" | "savings";
+
+interface BucketPalette {
+  strokeClass: string;
+  dotClass: string;
+  textClass: string;
+}
 
 interface BudgetModelConfig {
   id: BudgetModelKey;
@@ -35,55 +30,126 @@ interface BudgetModelConfig {
   savings: number;
 }
 
-export interface BudgetBaseConfig {
-  mode: BudgetBaseMode;
-  fixedAmount: number;
-  loanMode: LoanInterestMode;
-  includeRegularIncome: boolean;
-  includeAdjustments: boolean;
-  manualExtra: number;
-  excludedMovementIds: string[];
-}
-
-export const DEFAULT_BASE_CONFIG: BudgetBaseConfig = {
-  mode: "smart",
-  fixedAmount: 0,
-  loanMode: "interest_only", // Por defecto: sólo ganancias netas por intereses cobrados
-  includeRegularIncome: true,
-  includeAdjustments: false,
-  manualExtra: 0,
-  excludedMovementIds: [],
-};
-
 const BUDGET_MODELS: Record<BudgetModelKey, BudgetModelConfig> = {
   "50_30_20": {
     id: "50_30_20",
-    label: "50 / 30 / 20",
+    label: "50/30/20",
     needs: 50,
     wants: 30,
     savings: 20,
   },
   "60_20_20": {
     id: "60_20_20",
-    label: "60 / 20 / 20",
+    label: "60/20/20",
     needs: 60,
     wants: 20,
     savings: 20,
   },
   custom: {
     id: "custom",
-    label: "Personalizada",
+    label: "Custom",
     needs: 50,
     wants: 25,
     savings: 25,
   },
 };
 
-const WANTS_REGEX =
-  /(ocio|diversion|salida|salidas|fiesta|bar|cerveza|trago|restaurante|cafe|cafeteria|delivery|pedidosya|uber|cine|pelicula|streaming|netflix|spotify|disney|juego|videojuego|ropa|vestimenta|zapato|zapatos|moda|viaje|vacacion|hotel|hobby|hobbies|regalo|gusto|antojo|compras|shopping|belleza|peluqueria|spa)/i;
+const STORAGE_MODEL_KEY = "finpal_budget_rule_model";
+const STORAGE_CUSTOM_KEY = "finpal_budget_rule_custom";
+
+const OWN_CAPITAL_REGEX =
+  /(aporte de capital|capital propio|devolucion de capital|reembolso de capital)/;
+
+const OPERATING_EXPENSE_REGEX =
+  /(operativo|negocio|impuestos?\s*\/\s*comisiones|comision bancaria|gasto operativo|gastos operativos)/;
 
 const SAVINGS_REGEX =
-  /(ahorro|inversion|fondo|plazo fijo|bolsa|acciones|cripto|dolar|dolares|reserva|emergencia|recapitalizacion)/i;
+  /(ahorro|inversion|fondo|plazo fijo|bolsa|acciones|cripto|dolar|dolares|reserva|emergencia|recapitalizacion|deposito a plazo|cdt|etf)/;
+
+const WANTS_REGEX =
+  /(ocio|diversion|entretenimiento|salida|salidas|fiesta|bar|cerveza|trago|restaurante|comida rapida|hamburguesa|pizza|cafe|cafeteria|delivery|pedidosya|rappi|uber eats|cine|pelicula|concierto|streaming|netflix|spotify|disney|hbo|youtube|juego|videojuego|ropa|vestimenta|zapato|zapatos|moda|viaje|vacacion|hotel|hobby|hobbies|regalo|gusto|antojo|compras|shopping|belleza|peluqueria|spa|gimnasio|gym|suscripcion)/;
+
+const DONUT_SIZE = 180;
+const DONUT_CENTER = DONUT_SIZE / 2;
+const DONUT_RADIUS = 70;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
+const BUCKET_COLORS: Record<BucketKey, BucketPalette> = {
+  needs: {
+    strokeClass: "text-sky-500 dark:text-sky-400",
+    dotClass: "bg-sky-500",
+    textClass: "text-sky-600 dark:text-sky-400",
+  },
+  wants: {
+    strokeClass: "text-violet-500 dark:text-violet-400",
+    dotClass: "bg-violet-500",
+    textClass: "text-violet-600 dark:text-violet-400",
+  },
+  savings: {
+    strokeClass: "text-emerald-500 dark:text-emerald-400",
+    dotClass: "bg-emerald-500",
+    textClass: "text-emerald-600 dark:text-emerald-400",
+  },
+};
+
+const ALERT_PALETTES = {
+  rose: {
+    strokeClass: "text-rose-500 dark:text-rose-400",
+    dotClass: "bg-rose-500",
+    textClass: "text-rose-600 dark:text-rose-400",
+  },
+  orange: {
+    strokeClass: "text-orange-500 dark:text-orange-400",
+    dotClass: "bg-orange-500",
+    textClass: "text-orange-600 dark:text-orange-400",
+  },
+} satisfies Record<string, BucketPalette>;
+
+const CUSTOM_PRESETS = [
+  { needs: 70, wants: 20, savings: 10 },
+  { needs: 50, wants: 20, savings: 30 },
+  { needs: 40, wants: 30, savings: 30 },
+] as const;
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function readSavedCustomRule(): { needs: number; wants: number } {
+  if (typeof window === "undefined") return { needs: 50, wants: 25 };
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_KEY);
+    if (!raw) return { needs: 50, wants: 25 };
+    const parsed = JSON.parse(raw) as { needs?: unknown; wants?: unknown };
+    const needs = Number(parsed?.needs);
+    const wants = Number(parsed?.wants);
+    if (
+      Number.isFinite(needs) &&
+      Number.isFinite(wants) &&
+      needs >= 30 &&
+      needs <= 80 &&
+      wants >= 5 &&
+      wants <= 50 &&
+      needs + wants <= 95
+    ) {
+      return { needs: Math.round(needs), wants: Math.round(wants) };
+    }
+  } catch {
+    // Ignorar localStorage inválido
+  }
+  return { needs: 50, wants: 25 };
+}
+
+function saveCustomRule(needs: number, wants: number) {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify({ needs, wants }));
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
 
 export interface BudgetRuleWidgetProps {
   movimientos: Movimiento[];
@@ -96,1210 +162,801 @@ export interface BudgetRuleWidgetProps {
 export function BudgetRuleWidget({
   movimientos,
   pagos: propsPagos,
-  zonaHoraria = "America/La_Paz",
+  zonaHoraria,
   className = "",
 }: BudgetRuleWidgetProps) {
-  // Contexto central para obtener préstamos y pagos registrados
-  const dashboard = useDashboard();
-  const totals = dashboard?.totals;
+  const { pagos: contextPagos, openModal } = useDashboard();
+  const { zonaHoraria: contextZonaHoraria } = useEspacio();
+  const activeZonaHoraria = zonaHoraria || contextZonaHoraria || "America/La_Paz";
+
   const allPagos = useMemo(
-    () => propsPagos ?? dashboard?.pagos ?? [],
-    [propsPagos, dashboard?.pagos]
+    () => propsPagos ?? contextPagos ?? [],
+    [propsPagos, contextPagos]
   );
+
+  const [now] = useState(() => new Date());
 
   const [modelKey, setModelKey] = useState<BudgetModelKey>(() => {
     if (typeof window === "undefined") return "50_30_20";
     try {
-      const saved = localStorage.getItem("finpal_budget_rule_model") as BudgetModelKey;
+      const saved = localStorage.getItem(STORAGE_MODEL_KEY) as BudgetModelKey | null;
       return saved && BUDGET_MODELS[saved] ? saved : "50_30_20";
     } catch {
       return "50_30_20";
     }
   });
 
-  const [periodo, setPeriodo] = useState<"mes_actual" | "ultimos_30d">("mes_actual");
-  const [customNeeds, setCustomNeeds] = useState<number>(50);
-  const [customWants, setCustomWants] = useState<number>(25);
-  const [showConfig, setShowConfig] = useState<boolean>(false);
-
-  // Configuración de la Base del Presupuesto (fuentes, exclusiones, intereses o monto manual fijo)
-  const [baseConfig, setBaseConfig] = useState<BudgetBaseConfig>(() => {
-    if (typeof window === "undefined") return DEFAULT_BASE_CONFIG;
-    try {
-      const saved = localStorage.getItem("finpal_budget_base_config");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return { ...DEFAULT_BASE_CONFIG, ...parsed };
-      }
-      // Retrocompatibilidad con mesada extra guardada previamente
-      const legacyExtra = Number(localStorage.getItem("finpal_budget_manual_extra"));
-      if (!isNaN(legacyExtra) && legacyExtra > 0) {
-        return { ...DEFAULT_BASE_CONFIG, manualExtra: legacyExtra };
-      }
-      return DEFAULT_BASE_CONFIG;
-    } catch {
-      return DEFAULT_BASE_CONFIG;
-    }
-  });
-
-  const [showBaseConfig, setShowBaseConfig] = useState<boolean>(false);
-  const [showIncomeList, setShowIncomeList] = useState<boolean>(false);
-  const [tempFixedAmount, setTempFixedAmount] = useState<string>(() =>
-    baseConfig.fixedAmount > 0 ? String(baseConfig.fixedAmount) : ""
+  const [customRule, setCustomRule] = useState<{ needs: number; wants: number }>(
+    () => readSavedCustomRule()
   );
-  const [tempManualExtra, setTempManualExtra] = useState<string>(() =>
-    baseConfig.manualExtra > 0 ? String(baseConfig.manualExtra) : ""
-  );
+  const [showCustomSliders, setShowCustomSliders] = useState(false);
+  const [activeBucket, setActiveBucket] = useState<BucketKey | null>(null);
 
-  const [prevBaseSync, setPrevBaseSync] = useState({
-    fixedAmount: baseConfig.fixedAmount,
-    manualExtra: baseConfig.manualExtra,
-  });
-
-  if (
-    prevBaseSync.fixedAmount !== baseConfig.fixedAmount ||
-    prevBaseSync.manualExtra !== baseConfig.manualExtra
-  ) {
-    setPrevBaseSync({
-      fixedAmount: baseConfig.fixedAmount,
-      manualExtra: baseConfig.manualExtra,
-    });
-    setTempFixedAmount(baseConfig.fixedAmount > 0 ? String(baseConfig.fixedAmount) : "");
-    setTempManualExtra(baseConfig.manualExtra > 0 ? String(baseConfig.manualExtra) : "");
-  }
-
-  const updateBaseConfig = (updater: (prev: BudgetBaseConfig) => BudgetBaseConfig) => {
-    setBaseConfig((prev) => {
-      const next = updater(prev);
-      try {
-        localStorage.setItem("finpal_budget_base_config", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  };
-
-  const customSavings = Math.max(0, 100 - customNeeds - customWants);
+  const customSavings = Math.max(0, 100 - customRule.needs - customRule.wants);
 
   const currentConfig: BudgetModelConfig = useMemo(() => {
     if (modelKey === "custom") {
       return {
         id: "custom",
-        label: "Personalizada",
-        needs: customNeeds,
-        wants: customWants,
+        label: "Custom",
+        needs: customRule.needs,
+        wants: customRule.wants,
         savings: customSavings,
       };
     }
     return BUDGET_MODELS[modelKey];
-  }, [modelKey, customNeeds, customWants, customSavings]);
+  }, [modelKey, customRule.needs, customRule.wants, customSavings]);
 
   const handleSelectModel = (key: BudgetModelKey) => {
     setModelKey(key);
+    if (key === "custom") {
+      setShowCustomSliders((prev) => (modelKey === "custom" ? !prev : true));
+    } else {
+      setShowCustomSliders(false);
+    }
     try {
-      localStorage.setItem("finpal_budget_rule_model", key);
-    } catch {}
+      localStorage.setItem(STORAGE_MODEL_KEY, key);
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
   };
 
-  const now = useMemo(() => new Date(), []);
-  const todayStr = useMemo(() => getLocalDateString(now, zonaHoraria), [now, zonaHoraria]);
+  const applyCustomValues = (nextNeeds: number, nextWants: number) => {
+    setCustomRule({ needs: nextNeeds, wants: nextWants });
+    saveCustomRule(nextNeeds, nextWants);
+  };
+
+  const stepNeeds = (delta: number) => {
+    const nextNeeds = Math.min(80, Math.max(30, customRule.needs + delta));
+    const nextWants =
+      nextNeeds + customRule.wants > 95
+        ? Math.max(5, 95 - nextNeeds)
+        : customRule.wants;
+    applyCustomValues(nextNeeds, nextWants);
+  };
+
+  const stepWants = (delta: number) => {
+    const maxWants = Math.min(50, 95 - customRule.needs);
+    const nextWants = Math.min(maxWants, Math.max(5, customRule.wants + delta));
+    applyCustomValues(customRule.needs, nextWants);
+  };
+
+  const stepSavings = (delta: number) => {
+    if (delta > 0) {
+      if (customSavings >= 65) return;
+      if (customRule.wants > 5) {
+        applyCustomValues(customRule.needs, customRule.wants - 5);
+      } else if (customRule.needs > 30) {
+        applyCustomValues(customRule.needs - 5, customRule.wants);
+      }
+    } else if (delta < 0) {
+      if (customSavings <= 5) return;
+      if (customRule.wants < 50) {
+        applyCustomValues(customRule.needs, customRule.wants + 5);
+      } else if (customRule.needs < 80) {
+        applyCustomValues(customRule.needs + 5, customRule.wants);
+      }
+    }
+  };
+
+  const todayStr = useMemo(
+    () => getLocalDateString(now, activeZonaHoraria),
+    [now, activeZonaHoraria]
+  );
   const currentYearMonth = todayStr.slice(0, 7);
   const mesNombre = useMemo(() => formatMonthYear(currentYearMonth), [currentYearMonth]);
 
-  // Movimientos filtrados para el periodo
-  const movimientosPeriodo = useMemo(() => {
-    if (periodo === "mes_actual") {
-      return movimientos.filter((m) => (m.ocurrido_en || "").slice(0, 7) === currentYearMonth);
-    }
-    const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    return movimientos.filter((m) => (m.ocurrido_en || "").slice(0, 10) >= cutoff);
-  }, [movimientos, periodo, currentYearMonth, now]);
+  const movimientosMes = useMemo(
+    () => movimientos.filter((m) => (m.ocurrido_en || "").slice(0, 7) === currentYearMonth),
+    [movimientos, currentYearMonth]
+  );
 
-  // Cobros de préstamos filtrados para el periodo
-  const pagosPeriodo = useMemo(() => {
-    if (!allPagos || allPagos.length === 0) return [];
-    if (periodo === "mes_actual") {
-      return allPagos.filter((p) => (p.recibido_en || "").slice(0, 7) === currentYearMonth);
-    }
-    const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    return allPagos.filter((p) => (p.recibido_en || "").slice(0, 10) >= cutoff);
-  }, [allPagos, periodo, currentYearMonth, now]);
+  const pagosMes = useMemo(
+    () => allPagos.filter((p) => (p.recibido_en || "").slice(0, 7) === currentYearMonth),
+    [allPagos, currentYearMonth]
+  );
 
-  // Motor analítico inteligente y configurable de presupuesto
   const analytics = useMemo(() => {
-    let gastoNeeds = 0;
-    let gastoWants = 0;
-    let gastoSavings = 0;
+    let ingresosMovimientos = 0;
+    let gastoNecesidades = 0;
+    let gastoOcio = 0;
+    let ahorroAportado = 0;
 
-    const ingresosRegularesList: Array<{
-      id: string;
-      monto: number;
-      descripcion: string;
-      fecha: string;
-      categoria: string;
-      tipo: string;
-    }> = [];
-
-    const ajustesPositivosList: Array<{
-      id: string;
-      monto: number;
-      descripcion: string;
-      fecha: string;
-      categoria: string;
-      tipo: string;
-    }> = [];
-
-    let cobrosMovimientosBruto = 0;
-
-    movimientosPeriodo.forEach((m) => {
+    for (const m of movimientosMes) {
       const monto = Number(m.monto) || 0;
-      if (monto <= 0) return;
+      if (monto <= 0) continue;
 
-      const catName = Array.isArray(m.categorias)
-        ? (m.categorias[0] as unknown as { nombre?: string })?.nombre || ""
-        : (m.categorias as unknown as { nombre?: string })?.nombre || "";
-      const desc = m.descripcion || "";
-      const text = `${catName} ${desc}`.toLowerCase();
+      const catName = rel(m.categorias)?.nombre ?? "";
+      const normalized = normalizeText(`${catName} ${m.descripcion || ""}`);
 
-      // Gastos clasificados en las 3 cubetas
-      if (m.tipo === "gasto" || (m.tipo === "ajuste" && m.ajuste_sentido === "restar")) {
-        if (SAVINGS_REGEX.test(text)) {
-          gastoSavings += monto;
-        } else if (WANTS_REGEX.test(text)) {
-          gastoWants += monto;
-        } else {
-          gastoNeeds += monto;
-        }
-        return;
-      }
-
-      // Cobros registrados en movimientos
-      if (m.tipo === "pago_prestamo") {
-        cobrosMovimientosBruto += monto;
-        return;
-      }
-
-      // Ingresos ordinarios registrados
       if (m.tipo === "ingreso") {
-        ingresosRegularesList.push({
-          id: m.id,
-          monto,
-          descripcion: desc || "Ingreso sin descripción",
-          fecha: (m.ocurrido_en || "").slice(0, 10),
-          categoria: catName || "General",
-          tipo: m.tipo,
-        });
-        return;
+        // Excluir capital propio (aportes o devoluciones de capital) para no inflar cupos
+        if (OWN_CAPITAL_REGEX.test(normalized)) continue;
+        ingresosMovimientos += monto;
+        continue;
       }
 
-      // Ajustes positivos a favor
-      if (m.tipo === "ajuste" && m.ajuste_sentido === "sumar") {
-        ajustesPositivosList.push({
-          id: m.id,
-          monto,
-          descripcion: desc || "Ajuste de saldo a favor",
-          fecha: (m.ocurrido_en || "").slice(0, 10),
-          categoria: "Ajuste (+)",
-          tipo: m.tipo,
-        });
-        return;
+      if (m.tipo === "gasto") {
+        // Excluir gastos operativos / de negocio para no inflar Necesidades
+        if (OPERATING_EXPENSE_REGEX.test(normalized)) continue;
+        if (SAVINGS_REGEX.test(normalized)) {
+          ahorroAportado += monto;
+        } else if (WANTS_REGEX.test(normalized)) {
+          gastoOcio += monto;
+        } else {
+          gastoNecesidades += monto;
+        }
       }
-    });
-
-    const totalGastado = gastoNeeds + gastoWants + gastoSavings;
-
-    // Métricas de cobros de préstamos en el periodo
-    let totalCobradoPrestamos = 0;
-    let capitalDevueltoPrestamos = 0;
-    let interesCobradoPrestamos = 0;
-
-    pagosPeriodo.forEach((p) => {
-      totalCobradoPrestamos += Number(p.monto_total) || 0;
-      capitalDevueltoPrestamos += Number(p.monto_principal) || 0;
-      interesCobradoPrestamos += Number(p.monto_interes) || 0;
-    });
-
-    // Fallback si no hay registros en tabla pagos pero sí en movimientos
-    if (totalCobradoPrestamos === 0 && cobrosMovimientosBruto > 0) {
-      totalCobradoPrestamos = cobrosMovimientosBruto;
     }
 
-    const interesProyectado = Number(totals?.interest) || 0;
-
-    // Totales brutos disponibles
-    const ingresosRegularesBruto = ingresosRegularesList.reduce((sum, item) => sum + item.monto, 0);
-    const ajustesPositivosBruto = ajustesPositivosList.reduce((sum, item) => sum + item.monto, 0);
-
-    // Cálculo dinámico de componentes según configuración del usuario
-    let aporteIngresos = 0;
-    if (baseConfig.includeRegularIncome) {
-      aporteIngresos = ingresosRegularesList
-        .filter((item) => !baseConfig.excludedMovementIds.includes(item.id))
-        .reduce((sum, item) => sum + item.monto, 0);
+    let interesesCobrados = 0;
+    for (const p of pagosMes) {
+      const interes = Number(p.monto_interes) || 0;
+      if (interes > 0) interesesCobrados += interes;
     }
 
-    let aporteAjustes = 0;
-    if (baseConfig.includeAdjustments) {
-      aporteAjustes = ajustesPositivosList
-        .filter((item) => !baseConfig.excludedMovementIds.includes(item.id))
-        .reduce((sum, item) => sum + item.monto, 0);
-    }
+    const ingresosTotal = ingresosMovimientos + interesesCobrados;
+    const gastosConsumo = gastoNecesidades + gastoOcio;
+    const totalSalidas = gastosConsumo + ahorroAportado;
 
-    let aportePrestamos = 0;
-    if (baseConfig.loanMode === "interest_only") {
-      aportePrestamos = interesCobradoPrestamos;
-    } else if (baseConfig.loanMode === "full") {
-      aportePrestamos = totalCobradoPrestamos;
-    } else if (baseConfig.loanMode === "projected") {
-      aportePrestamos = interesProyectado;
-    } else if (baseConfig.loanMode === "none") {
-      aportePrestamos = 0;
-    }
+    const hasIncome = ingresosTotal > 0;
+    const hasData = hasIncome || totalSalidas > 0;
 
-    const aporteMesada = Math.max(0, baseConfig.manualExtra);
+    const cupoNeeds = hasIncome ? (ingresosTotal * currentConfig.needs) / 100 : 0;
+    const cupoWants = hasIncome ? (ingresosTotal * currentConfig.wants) / 100 : 0;
+    const metaSavings = hasIncome ? (ingresosTotal * currentConfig.savings) / 100 : 0;
 
-    // Base de cálculo final
-    let baseCalculo = 0;
-    if (baseConfig.mode === "fixed") {
-      baseCalculo = Math.max(0, baseConfig.fixedAmount);
-    } else {
-      baseCalculo = aporteIngresos + aportePrestamos + aporteAjustes + aporteMesada;
-    }
+    const restanteTotal = hasIncome ? Math.max(0, ingresosTotal - gastosConsumo) : 0;
+    const ahorroReal = restanteTotal;
+    const deficit = hasIncome ? Math.max(0, gastosConsumo - ingresosTotal) : 0;
+    const isExceeded = deficit > 0;
 
-    // Si aún no hay base definida pero sí hay gastos, tomamos el gasto como referencia proporcional
-    const usandoFallbackGasto = baseCalculo <= 0 && totalGastado > 0;
-    if (usandoFallbackGasto) {
-      baseCalculo = totalGastado;
-    }
-
-    // Ahorro libre real disponible = Base - Gastos de necesidades y deseos
-    const ahorroDisponible = Math.max(0, baseCalculo - gastoNeeds - gastoWants);
-
-    // Cupos ideales en dinero según la regla activa
-    const cupoNeeds = (baseCalculo * currentConfig.needs) / 100;
-    const cupoWants = (baseCalculo * currentConfig.wants) / 100;
-    const metaSavings = (baseCalculo * currentConfig.savings) / 100;
-
-    // Porcentajes de la barra (siempre suman 100%)
+    // Porcentajes reales sobre ingresos (pueden superar 100% si gastas más de lo que entra)
     let pctNeeds = 0;
     let pctWants = 0;
     let pctSavings = 0;
 
-    if (baseCalculo > 0) {
-      if (totalGastado <= baseCalculo) {
-        pctNeeds = Math.round((gastoNeeds / baseCalculo) * 100);
-        pctWants = Math.round((gastoWants / baseCalculo) * 100);
+    // Porciones de la dona SVG (siempre suman 100%)
+    let donutPctNeeds = 0;
+    let donutPctWants = 0;
+    let donutPctSavings = 0;
+
+    if (hasIncome) {
+      pctNeeds = Math.round((gastoNecesidades / ingresosTotal) * 100);
+      pctWants = Math.round((gastoOcio / ingresosTotal) * 100);
+
+      if (!isExceeded) {
         pctSavings = Math.max(0, 100 - pctNeeds - pctWants);
+        donutPctNeeds = pctNeeds;
+        donutPctWants = pctWants;
+        donutPctSavings = pctSavings;
       } else {
-        const totalOut = gastoNeeds + gastoWants;
-        pctNeeds = totalOut > 0 ? Math.round((gastoNeeds / totalOut) * 100) : 100;
-        pctWants = totalOut > 0 ? 100 - pctNeeds : 0;
         pctSavings = 0;
+        donutPctNeeds =
+          gastosConsumo > 0 ? Math.round((gastoNecesidades / gastosConsumo) * 100) : 0;
+        donutPctWants = gastosConsumo > 0 ? 100 - donutPctNeeds : 0;
+        donutPctSavings = 0;
       }
+    } else if (totalSalidas > 0) {
+      pctNeeds = Math.round((gastoNecesidades / totalSalidas) * 100);
+      pctWants = Math.round((gastoOcio / totalSalidas) * 100);
+      pctSavings = Math.max(0, 100 - pctNeeds - pctWants);
+      donutPctNeeds = pctNeeds;
+      donutPctWants = pctWants;
+      donutPctSavings = pctSavings;
     }
 
-    const disponibleNeeds = cupoNeeds - gastoNeeds;
-    const disponibleWants = cupoWants - gastoWants;
-    const isExceeded = baseCalculo > 0 && totalGastado > baseCalculo;
-
     return {
-      ingresosRegularesList,
-      ajustesPositivosList,
-      ingresosRegularesBruto,
-      ajustesPositivosBruto,
-      totalCobradoPrestamos,
-      capitalDevueltoPrestamos,
-      interesCobradoPrestamos,
-      interesProyectado,
-      aporteIngresos,
-      aportePrestamos,
-      aporteAjustes,
-      aporteMesada,
-      baseCalculo,
-      usandoFallbackGasto,
-      totalGastado,
-      gastoNeeds,
-      gastoWants,
-      ahorroDisponible,
+      ingresosMovimientos,
+      interesesCobrados,
+      ingresosTotal,
+      gastoNecesidades,
+      gastoOcio,
+      ahorroAportado,
+      totalSalidas,
+      hasIncome,
+      hasData,
       cupoNeeds,
       cupoWants,
       metaSavings,
+      restanteTotal,
+      ahorroReal,
+      deficit,
+      isExceeded,
       pctNeeds,
       pctWants,
       pctSavings,
-      disponibleNeeds,
-      disponibleWants,
-      isExceeded,
-      hasData: baseCalculo > 0 || totalGastado > 0,
+      donutPctNeeds,
+      donutPctWants,
+      donutPctSavings,
     };
-  }, [movimientosPeriodo, pagosPeriodo, currentConfig, totals?.interest, baseConfig]);
+  }, [movimientosMes, pagosMes, currentConfig]);
 
-  // Manejadores de configuración de la base
-  const handleToggleIncome = (id: string) => {
-    updateBaseConfig((prev) => {
-      const isExcluded = prev.excludedMovementIds.includes(id);
-      return {
-        ...prev,
-        excludedMovementIds: isExcluded
-          ? prev.excludedMovementIds.filter((item) => item !== id)
-          : [...prev.excludedMovementIds, id],
-      };
-    });
+  const savingsMet =
+    analytics.hasIncome &&
+    analytics.ahorroReal >= analytics.metaSavings &&
+    analytics.ahorroReal > 0;
+
+  const bucketItems = useMemo(() => {
+    const needsExceeded =
+      analytics.hasIncome && analytics.gastoNecesidades > analytics.cupoNeeds;
+    const wantsExceeded =
+      analytics.hasIncome && analytics.gastoOcio > analytics.cupoWants;
+
+    const needsRawDiff = analytics.cupoNeeds - analytics.gastoNecesidades;
+    const wantsRawDiff = analytics.cupoWants - analytics.gastoOcio;
+
+    const needsAvailable =
+      needsRawDiff > 0 ? Math.min(needsRawDiff, analytics.restanteTotal) : 0;
+    const wantsAvailable =
+      wantsRawDiff > 0 ? Math.min(wantsRawDiff, analytics.restanteTotal) : 0;
+
+    const needsColor = needsExceeded ? ALERT_PALETTES.rose : BUCKET_COLORS.needs;
+    const wantsColor = wantsExceeded
+      ? needsExceeded
+        ? ALERT_PALETTES.orange
+        : ALERT_PALETTES.rose
+      : BUCKET_COLORS.wants;
+
+    const items: Array<{
+      key: BucketKey;
+      label: string;
+      targetLabel: string;
+      amount: number;
+      pct: number;
+      donutPct: number;
+      limitAmount: number;
+      overAmount: number;
+      disponibleReal: number;
+      cappedByTotal: boolean;
+      noBalanceLeft: boolean;
+      isExceeded: boolean;
+      isMet: boolean;
+      color: BucketPalette;
+    }> = [
+      {
+        key: "needs",
+        label: "Necesidades",
+        targetLabel: `Máx. ${currentConfig.needs}%`,
+        amount: analytics.gastoNecesidades,
+        pct: analytics.pctNeeds,
+        donutPct: analytics.donutPctNeeds,
+        limitAmount: analytics.cupoNeeds,
+        overAmount: needsExceeded ? analytics.gastoNecesidades - analytics.cupoNeeds : 0,
+        disponibleReal: needsAvailable,
+        cappedByTotal:
+          !needsExceeded &&
+          analytics.restanteTotal > 0 &&
+          needsAvailable < needsRawDiff,
+        noBalanceLeft:
+          !needsExceeded && (analytics.isExceeded || analytics.restanteTotal <= 0),
+        isExceeded: needsExceeded,
+        isMet: false,
+        color: needsColor,
+      },
+      {
+        key: "wants",
+        label: "Ocio",
+        targetLabel: `Máx. ${currentConfig.wants}%`,
+        amount: analytics.gastoOcio,
+        pct: analytics.pctWants,
+        donutPct: analytics.donutPctWants,
+        limitAmount: analytics.cupoWants,
+        overAmount: wantsExceeded ? analytics.gastoOcio - analytics.cupoWants : 0,
+        disponibleReal: wantsAvailable,
+        cappedByTotal:
+          !wantsExceeded &&
+          analytics.restanteTotal > 0 &&
+          wantsAvailable < wantsRawDiff,
+        noBalanceLeft:
+          !wantsExceeded && (analytics.isExceeded || analytics.restanteTotal <= 0),
+        isExceeded: wantsExceeded,
+        isMet: false,
+        color: wantsColor,
+      },
+      {
+        key: "savings",
+        label: "Ahorro",
+        targetLabel: `Meta ${currentConfig.savings}%`,
+        amount: analytics.hasIncome ? analytics.ahorroReal : analytics.ahorroAportado,
+        pct: analytics.pctSavings,
+        donutPct: analytics.donutPctSavings,
+        limitAmount: analytics.metaSavings,
+        overAmount: 0,
+        disponibleReal: Math.max(0, analytics.metaSavings - analytics.ahorroReal),
+        cappedByTotal: false,
+        noBalanceLeft: false,
+        isExceeded: false,
+        isMet: savingsMet,
+        color: BUCKET_COLORS.savings,
+      },
+    ];
+    return items;
+  }, [analytics, currentConfig, savingsMet]);
+
+  const donutArcs = useMemo(() => {
+    const visible = bucketItems.filter((item) => item.donutPct > 0);
+    const gap = visible.length > 1 ? 3 : 0;
+
+    return visible.reduce<
+      Array<{
+        key: BucketKey;
+        label: string;
+        strokeClass: string;
+        dashLength: number;
+        dashOffset: number;
+        cumulative: number;
+      }>
+    >((acc, item) => {
+      const prevCumulative = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
+      const rawLength = (item.donutPct / 100) * DONUT_CIRCUMFERENCE;
+      const dashLength = Math.max(0, rawLength - gap);
+      const dashOffset = -(prevCumulative + gap / 2);
+
+      return [
+        ...acc,
+        {
+          key: item.key,
+          label: item.label,
+          strokeClass: item.color.strokeClass,
+          dashLength,
+          dashOffset,
+          cumulative: prevCumulative + rawLength,
+        },
+      ];
+    }, []);
+  }, [bucketItems]);
+
+  const activeItem = useMemo(
+    () => (activeBucket ? bucketItems.find((b) => b.key === activeBucket) ?? null : null),
+    [activeBucket, bucketItems]
+  );
+
+  const toggleBucket = (key: BucketKey) => {
+    setActiveBucket((prev) => (prev === key ? null : key));
   };
-
-  const handleSelectAllIncomes = (select: boolean) => {
-    updateBaseConfig((prev) => ({
-      ...prev,
-      excludedMovementIds: select ? [] : analytics.ingresosRegularesList.map((m) => m.id),
-    }));
-  };
-
-  const handleSaveFixedAmount = () => {
-    const val = Math.max(0, Number(tempFixedAmount) || 0);
-    updateBaseConfig((prev) => ({
-      ...prev,
-      mode: "fixed",
-      fixedAmount: val,
-    }));
-  };
-
-  const handleSaveManualExtra = () => {
-    const val = Math.max(0, Number(tempManualExtra) || 0);
-    updateBaseConfig((prev) => ({
-      ...prev,
-      manualExtra: val,
-    }));
-    try {
-      localStorage.setItem("finpal_budget_manual_extra", String(val));
-    } catch {}
-  };
-
-  const handleResetBaseConfig = () => {
-    updateBaseConfig(() => DEFAULT_BASE_CONFIG);
-    try {
-      localStorage.removeItem("finpal_budget_manual_extra");
-      localStorage.removeItem("finpal_budget_base_config");
-    } catch {}
-    setShowBaseConfig(false);
-  };
-
-  const isBasePersonalizada = useMemo(() => {
-    return (
-      baseConfig.mode === "fixed" ||
-      baseConfig.manualExtra > 0 ||
-      baseConfig.loanMode !== "interest_only" ||
-      !baseConfig.includeRegularIncome ||
-      baseConfig.includeAdjustments ||
-      baseConfig.excludedMovementIds.length > 0
-    );
-  }, [baseConfig]);
-
-  // Diagnóstico simple, breve y conciso (máximo 1 línea)
-  const consejoSimple = useMemo(() => {
-    if (!analytics.hasData) {
-      return "Configura tu presupuesto base o registra movimientos para activar el análisis.";
-    }
-
-    if (analytics.usandoFallbackGasto) {
-      return "No has ingresado ingresos ni mesada aún; analizando sobre tus gastos reales actuales.";
-    }
-
-    if (analytics.isExceeded) {
-      return `Tus gastos (${money(analytics.totalGastado)}) superan tu base analizada (${money(analytics.baseCalculo)}). Puedes ajustar tu mesada o ingresos en 'Personalizar base'.`;
-    }
-
-    if (analytics.disponibleNeeds < 0) {
-      return `Superaste la meta de necesidades por ${money(Math.abs(analytics.disponibleNeeds))}. La regla 60/20/20 te otorgaría más margen en costos fijos.`;
-    }
-
-    if (analytics.disponibleWants < 0) {
-      return `Te excediste en ocio por ${money(Math.abs(analytics.disponibleWants))}. Conviene moderar gustos lo que resta del mes.`;
-    }
-
-    if (analytics.ahorroDisponible >= analytics.metaSavings) {
-      return `¡Excelente disciplina! Te quedan ${money(analytics.ahorroDisponible)} de ahorro libre (${analytics.pctSavings}% de tu base), alcanzando tu meta del ${currentConfig.savings}%.`;
-    }
-
-    return `Tu presupuesto está en equilibrio. Te quedan ${money(analytics.ahorroDisponible)} disponibles para ahorrar.`;
-  }, [analytics, currentConfig]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-      className={`bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4 ${className}`}
+    <section
+      className={`bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl shadow-xs overflow-hidden ${className}`}
     >
-      {/* Cabecera minimalista */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-low">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-heading text-base font-bold text-on-surface tracking-tight">
+      {/* Cabecera tintada coherente con el resto del dashboard */}
+      <div className="px-4 py-3 bg-gradient-to-r from-teal-500/[0.08] via-teal-500/[0.02] to-transparent border-b border-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl kpi-icon-teal flex items-center justify-center shrink-0">
+            <Scale className="w-4 h-4" />
+          </span>
+          <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
+            <h2 className="font-heading text-sm sm:text-base font-bold text-on-surface tracking-tight leading-tight">
               Regla {currentConfig.needs}/{currentConfig.wants}/{currentConfig.savings}
             </h2>
-            <button
-              type="button"
-              onClick={() => setPeriodo(periodo === "mes_actual" ? "ultimos_30d" : "mes_actual")}
-              className="text-[11px] font-medium text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
-            >
-              · {periodo === "mes_actual" ? "Este mes" : "30 días"}
-            </button>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-on-surface-variant flex-wrap mt-0.5 tabular-nums">
-            <span>
-              Base <strong className="font-mono text-on-surface">{money(analytics.baseCalculo)}</strong>
-            </span>
-            <span className="text-outline-variant" aria-hidden="true">·</span>
-            <span>
-              Gastos <strong className="font-mono text-on-surface">{money(analytics.totalGastado)}</strong>
-            </span>
-            <span className="text-outline-variant" aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => setShowBaseConfig(!showBaseConfig)}
-              className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
-                showBaseConfig || isBasePersonalizada
-                  ? "text-primary"
-                  : "text-on-surface-variant hover:text-primary"
-              }`}
-              title="Configurar qué ingresos, intereses o mesada componen tu base de presupuesto"
-            >
-              <SlidersHorizontal className="w-3 h-3" />
-              <span>
-                {baseConfig.mode === "fixed"
-                  ? `Fija ${money(baseConfig.fixedAmount)}`
-                  : baseConfig.manualExtra > 0
-                  ? `+${money(baseConfig.manualExtra)}`
-                  : isBasePersonalizada
-                  ? "Base personalizada"
-                  : "Ajustar base"}
-              </span>
-            </button>
+            <span className="text-xs text-outline">· {mesNombre}</span>
           </div>
         </div>
 
-        {/* Selector de Regla */}
-        <div className="inline-flex p-0.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 text-xs font-semibold self-start sm:self-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelectModel("50_30_20")}
-            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              modelKey === "50_30_20"
-                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            50/30/20
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectModel("60_20_20")}
-            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              modelKey === "60_20_20"
-                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            60/20/20
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              handleSelectModel("custom");
-              setShowConfig(!showConfig);
-            }}
-            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              modelKey === "custom"
-                ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            Custom
-          </button>
+        <div className="inline-flex items-center p-0.5 rounded-xl bg-surface-container-low border border-surface-container-high/60 text-[11px] font-semibold self-start sm:self-auto shrink-0">
+          {(["50_30_20", "60_20_20", "custom"] as const).map((key) => {
+            const active = modelKey === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => handleSelectModel(key)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? "bg-surface-container-lowest text-primary shadow-2xs font-bold"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+                aria-pressed={active}
+              >
+                {key === "custom" && <SlidersHorizontal className="w-3 h-3 shrink-0" />}
+                <span>{BUDGET_MODELS[key].label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* PANEL INTELIGENTE: PERSONALIZAR BASE DEL PRESUPUESTO */}
-      <AnimatePresence>
-        {showBaseConfig && (
+      <div className="p-4 sm:p-5 space-y-4">
+
+      {/* Editor compacto con steppers modernos para Custom */}
+      <AnimatePresence initial={false}>
+        {modelKey === "custom" && showCustomSliders && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="p-4 rounded-xl bg-surface-container-low/80 border border-primary/25 space-y-4 text-xs overflow-hidden"
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
           >
-            {/* Cabecera del Panel */}
-            <div className="flex items-center justify-between pb-2 border-b border-surface-container-high/60">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-primary" />
-                <span className="font-heading font-bold text-sm text-on-surface">
-                  Personalizar Base del Presupuesto
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowBaseConfig(false)}
-                className="p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
-                title="Cerrar panel"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Selector de Modo: Por Fuentes vs Monto Fijo */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-on-surface-variant font-medium">Modo de base:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-surface-container-lowest border border-surface-container-high/80 text-xs">
-                <button
-                  type="button"
-                  onClick={() => updateBaseConfig((p) => ({ ...p, mode: "smart" }))}
-                  className={`px-3 py-1 rounded-md transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                    baseConfig.mode === "smart"
-                      ? "bg-primary text-on-primary font-bold shadow-2xs"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>Por selección de fuentes</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateBaseConfig((p) => ({ ...p, mode: "fixed" }))}
-                  className={`px-3 py-1 rounded-md transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                    baseConfig.mode === "fixed"
-                      ? "bg-primary text-on-primary font-bold shadow-2xs"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  <DollarSign className="w-3.5 h-3.5" />
-                  <span>Monto fijo manual</span>
-                </button>
-              </div>
-            </div>
-
-            {/* CASO A: MONTO FIJO DIRECTO */}
-            {baseConfig.mode === "fixed" && (
-              <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 space-y-3">
-                <div>
-                  <label className="text-xs font-bold text-on-surface block mb-1">
-                    Tu presupuesto base fijo del mes ({mesNombre}):
-                  </label>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Escribe directamente el monto total disponible para este mes. Tus porcentajes ({currentConfig.needs}/{currentConfig.wants}/{currentConfig.savings}) se calcularán con precisión sobre esta base, sin importar qué cobros o ingresos se registren.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 min-w-[150px] max-w-[220px]">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-xs font-mono font-bold">
-                      Bs
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="50"
-                      value={tempFixedAmount}
-                      onChange={(e) => setTempFixedAmount(e.target.value)}
-                      placeholder="Ej. 2500"
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-surface-container border border-outline/25 text-xs font-mono text-on-surface focus:outline-none focus:border-primary"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSaveFixedAmount}
-                    className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            <div className="py-3 border-y border-surface-container-low space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      key: "needs" as const,
+                      label: "Necesidades",
+                      value: customRule.needs,
+                      canDec: customRule.needs > 30,
+                      canInc: customRule.needs < 80,
+                      onDec: () => stepNeeds(-5),
+                      onInc: () => stepNeeds(5),
+                    },
+                    {
+                      key: "wants" as const,
+                      label: "Ocio",
+                      value: customRule.wants,
+                      canDec: customRule.wants > 5,
+                      canInc: customRule.wants < Math.min(50, 95 - customRule.needs),
+                      onDec: () => stepWants(-5),
+                      onInc: () => stepWants(5),
+                    },
+                    {
+                      key: "savings" as const,
+                      label: "Ahorro",
+                      value: customSavings,
+                      canDec: customSavings > 5,
+                      canInc: customSavings < 65,
+                      onDec: () => stepSavings(-5),
+                      onInc: () => stepSavings(5),
+                    },
+                  ] as const
+                ).map((ctrl) => (
+                  <div
+                    key={ctrl.key}
+                    className="rounded-xl bg-surface-container-low/70 border border-surface-container-high/70 px-3 py-2 flex items-center justify-between gap-2"
                   >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Guardar base fija</span>
-                  </button>
-                </div>
-
-                {/* Accesos rápidos de monto */}
-                <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[11px] text-on-surface-variant">
-                  <span className="text-[10px] uppercase font-semibold">Sugerencias:</span>
-                  {[500, 1000, 1500, 2000, 3000, 5000].map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => {
-                        setTempFixedAmount(String(sug));
-                        updateBaseConfig((p) => ({ ...p, mode: "fixed", fixedAmount: sug }));
-                      }}
-                      className="px-2 py-0.5 rounded-md bg-surface-container hover:bg-surface-container-high text-on-surface font-mono text-[11px] transition-colors cursor-pointer"
-                    >
-                      {money(sug)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* CASO B: POR SELECCIÓN DE FUENTES */}
-            {baseConfig.mode === "smart" && (
-              <div className="space-y-3.5">
-                {/* 1. Tratamiento de Préstamos y sus Intereses */}
-                <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <WalletCards className="w-3.5 h-3.5 text-primary" />
-                      <span className="font-bold text-xs text-on-surface">
-                        Cobros de Préstamos en el periodo
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-on-surface-variant font-mono">
-                      Total cobrado: {money(analytics.totalCobradoPrestamos)}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Cuando cobras un préstamo, recuperar el capital prestado no es una ganancia nueva disponible para gastar, ¡es tu propio dinero retornando! Elige cómo considerarlo en tu regla:
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {/* Opción 1: Solo intereses cobrados (Recomendada) */}
-                    <button
-                      type="button"
-                      onClick={() => updateBaseConfig((p) => ({ ...p, loanMode: "interest_only" }))}
-                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                        baseConfig.loanMode === "interest_only"
-                          ? "bg-primary/10 border-primary shadow-2xs ring-1 ring-primary/30"
-                          : "bg-surface-container border-surface-container-high/60 hover:border-surface-container-high"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-[11px] text-on-surface flex items-center gap-1">
-                          ⭐ Solo intereses cobrados
-                        </span>
-                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
-                          +{money(analytics.interesCobradoPrestamos)}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-on-surface-variant pt-1 leading-snug">
-                        Recomendado: Solo suma la ganancia real por interés. Ignora el capital devuelto para no inflar tu presupuesto.
-                      </p>
-                    </button>
-
-                    {/* Opción 2: Cobro total (Capital + Intereses) */}
-                    <button
-                      type="button"
-                      onClick={() => updateBaseConfig((p) => ({ ...p, loanMode: "full" }))}
-                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                        baseConfig.loanMode === "full"
-                          ? "bg-primary/10 border-primary shadow-2xs ring-1 ring-primary/30"
-                          : "bg-surface-container border-surface-container-high/60 hover:border-surface-container-high"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-[11px] text-on-surface">
-                          Cobro total (Capital + Interés)
-                        </span>
-                        <span className="font-mono font-bold text-on-surface text-xs">
-                          +{money(analytics.totalCobradoPrestamos)}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-on-surface-variant pt-1 leading-snug">
-                        Suma todo el dinero que ingresa por cobros de préstamos en el periodo.
-                      </p>
-                    </button>
-
-                    {/* Opción 3: Intereses proyectados activos */}
-                    <button
-                      type="button"
-                      onClick={() => updateBaseConfig((p) => ({ ...p, loanMode: "projected" }))}
-                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                        baseConfig.loanMode === "projected"
-                          ? "bg-primary/10 border-primary shadow-2xs ring-1 ring-primary/30"
-                          : "bg-surface-container border-surface-container-high/60 hover:border-surface-container-high"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-[11px] text-on-surface">
-                          Intereses proyectados del mes
-                        </span>
-                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400 text-xs">
-                          +{money(analytics.interesProyectado)}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-on-surface-variant pt-1 leading-snug">
-                        Usa el rendimiento mensual esperado de todos tus préstamos activos vigentes.
-                      </p>
-                    </button>
-
-                    {/* Opción 4: No incluir préstamos */}
-                    <button
-                      type="button"
-                      onClick={() => updateBaseConfig((p) => ({ ...p, loanMode: "none" }))}
-                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                        baseConfig.loanMode === "none"
-                          ? "bg-primary/10 border-primary shadow-2xs ring-1 ring-primary/30"
-                          : "bg-surface-container border-surface-container-high/60 hover:border-surface-container-high"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-[11px] text-on-surface">
-                          No incluir préstamos
-                        </span>
-                        <span className="font-mono font-bold text-on-surface-variant text-xs">
-                          +Bs 0
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-on-surface-variant pt-1 leading-snug">
-                        Excluye totalmente los préstamos de este indicador de presupuesto.
-                      </p>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. Mesada mensual o ingreso adicional manual */}
-                <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-on-surface">
-                      Mesada mensual / Sueldo previsto / Aporte personal
-                    </span>
-                    {baseConfig.manualExtra > 0 && (
-                      <span className="font-mono font-bold text-primary text-xs">
-                        +{money(baseConfig.manualExtra)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Si recibes mesada mensual en efectivo, sueldo estimado o aportes que no tienes registrados como transacción bancaria, agrégalo aquí:
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 min-w-[140px] max-w-[200px]">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-xs font-mono font-bold">
-                        Bs
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="50"
-                        value={tempManualExtra}
-                        onChange={(e) => setTempManualExtra(e.target.value)}
-                        placeholder="Ej. 1000"
-                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-surface-container border border-outline/25 text-xs font-mono text-on-surface focus:outline-none focus:border-primary"
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface min-w-0 truncate">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${BUCKET_COLORS[ctrl.key].dotClass}`}
+                        aria-hidden="true"
                       />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleSaveManualExtra}
-                      className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer inline-flex items-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Aplicar mesada</span>
-                    </button>
-                    {baseConfig.manualExtra > 0 && (
+                      <span className="truncate">{ctrl.label}</span>
+                    </span>
+
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          setTempManualExtra("");
-                          updateBaseConfig((p) => ({ ...p, manualExtra: 0 }));
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs text-on-surface-variant transition-colors cursor-pointer"
-                        title="Quitar mesada manual"
+                        onClick={ctrl.onDec}
+                        disabled={!ctrl.canDec}
+                        aria-label={`Reducir ${ctrl.label}`}
+                        className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-surface-container-high/80 hover:border-primary/40 text-on-surface flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       >
-                        Quitar
+                        <Minus className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[11px] text-on-surface-variant">
-                    <span className="text-[10px] uppercase font-semibold">Accesos rápidos:</span>
-                    {[200, 500, 1000, 1500, 2000].map((extra) => (
+                      <span className="font-mono text-xs font-bold text-on-surface tabular-nums w-9 text-center">
+                        {ctrl.value}%
+                      </span>
                       <button
-                        key={extra}
                         type="button"
-                        onClick={() => {
-                          setTempManualExtra(String(extra));
-                          updateBaseConfig((p) => ({ ...p, manualExtra: extra }));
-                        }}
-                        className="px-2 py-0.5 rounded-md bg-surface-container hover:bg-surface-container-high text-on-surface font-mono text-[11px] transition-colors cursor-pointer"
+                        onClick={ctrl.onInc}
+                        disabled={!ctrl.canInc}
+                        aria-label={`Aumentar ${ctrl.label}`}
+                        className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-surface-container-high/80 hover:border-primary/40 text-on-surface flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       >
-                        +{money(extra)}
+                        <Plus className="w-3.5 h-3.5" />
                       </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 3. Ingresos Ordinarios Registrados (con selector individual para excluir devoluciones) */}
-                <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={baseConfig.includeRegularIncome}
-                        onChange={(e) =>
-                          updateBaseConfig((p) => ({ ...p, includeRegularIncome: e.target.checked }))
-                        }
-                        className="w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer"
-                      />
-                      <span className="font-bold text-xs text-on-surface">
-                        Incluir ingresos registrados de movimientos
-                      </span>
-                    </label>
-                    <span className="font-mono font-bold text-xs text-on-surface">
-                      +{money(analytics.aporteIngresos)}
-                    </span>
-                  </div>
-
-                  {baseConfig.includeRegularIncome && analytics.ingresosRegularesList.length > 0 && (
-                    <div className="pt-1 space-y-2">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => setShowIncomeList(!showIncomeList)}
-                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline cursor-pointer"
-                        >
-                          {showIncomeList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                          <span>
-                            {showIncomeList
-                              ? "Ocultar lista de ingresos individuales"
-                              : `Elegir ingresos individuales (${analytics.ingresosRegularesList.length - baseConfig.excludedMovementIds.length} de ${analytics.ingresosRegularesList.length} seleccionados)`}
-                          </span>
-                        </button>
-
-                        {showIncomeList && (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleSelectAllIncomes(true)}
-                              className="text-primary hover:underline cursor-pointer"
-                            >
-                              Marcar todos
-                            </button>
-                            <span>·</span>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectAllIncomes(false)}
-                              className="text-on-surface-variant hover:text-on-surface cursor-pointer"
-                            >
-                              Desmarcar todos
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      {showIncomeList && (
-                        <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container-high/60 max-h-48 overflow-y-auto space-y-1.5">
-                          <p className="text-[10px] text-on-surface-variant pb-1 border-b border-surface-container-high/40">
-                            💡 Si alguien te devolvió dinero de una salida compartida o una compra, desmárcalo aquí para que no infle tus metas de gasto y ahorro:
-                          </p>
-                          {analytics.ingresosRegularesList.map((item) => {
-                            const isExcluded = baseConfig.excludedMovementIds.includes(item.id);
-                            return (
-                              <div
-                                key={item.id}
-                                onClick={() => handleToggleIncome(item.id)}
-                                className={`flex items-center justify-between p-2 rounded-md transition-colors cursor-pointer select-none text-xs ${
-                                  isExcluded
-                                    ? "opacity-50 line-through bg-surface-container-high/20"
-                                    : "bg-surface-container hover:bg-surface-container-high/80"
-                                }`}
-                              >
-                                <div className="flex items-center gap-2 min-w-0 pr-2">
-                                  {isExcluded ? (
-                                    <Square className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-                                  ) : (
-                                    <CheckSquare className="w-3.5 h-3.5 text-primary shrink-0" />
-                                  )}
-                                  <div className="truncate">
-                                    <span className="font-medium text-on-surface truncate block">
-                                      {item.descripcion}
-                                    </span>
-                                    <span className="text-[10px] text-on-surface-variant font-mono">
-                                      {item.fecha} · {item.categoria}
-                                    </span>
-                                  </div>
-                                </div>
-                                <span className={`font-mono font-bold shrink-0 ${isExcluded ? "text-on-surface-variant" : "text-emerald-600 dark:text-emerald-400"}`}>
-                                  {isExcluded ? "(Excluido) " : "+"}{money(item.monto)}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
                     </div>
-                  )}
-
-                  {baseConfig.includeRegularIncome && analytics.ingresosRegularesList.length === 0 && (
-                    <p className="text-[11px] text-on-surface-variant/70 italic">
-                      No hay transacciones de ingreso ordinarias registradas en este periodo.
-                    </p>
-                  )}
-                </div>
-
-                {/* 4. Ajustes de saldo a favor */}
-                <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/60 flex items-center justify-between">
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={baseConfig.includeAdjustments}
-                        onChange={(e) =>
-                          updateBaseConfig((p) => ({ ...p, includeAdjustments: e.target.checked }))
-                        }
-                        className="w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer"
-                      />
-                      <span className="font-bold text-xs text-on-surface">
-                        Incluir ajustes manuales de saldo (+) a favor
-                      </span>
-                    </label>
-                    <p className="text-[10px] text-on-surface-variant pl-6 pt-0.5">
-                      Desactivado por defecto para no distorsionar con correcciones de cuentas.
-                    </p>
                   </div>
-                  {baseConfig.includeAdjustments && (
-                    <span className="font-mono font-bold text-xs text-on-surface">
-                      +{money(analytics.aporteAjustes)}
-                    </span>
-                  )}
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-outline">Atajos:</span>
+                  {CUSTOM_PRESETS.map((preset) => {
+                    const isSelected =
+                      customRule.needs === preset.needs &&
+                      customRule.wants === preset.wants;
+                    return (
+                      <button
+                        key={`${preset.needs}-${preset.wants}-${preset.savings}`}
+                        type="button"
+                        onClick={() => applyCustomValues(preset.needs, preset.wants)}
+                        className={`px-2 py-0.5 rounded-full font-mono font-semibold transition-colors cursor-pointer border ${
+                          isSelected
+                            ? "bg-primary/10 text-primary border-primary/30"
+                            : "bg-surface-container-low/60 text-on-surface-variant border-surface-container-high/60 hover:text-on-surface hover:border-surface-container-high"
+                        }`}
+                      >
+                        {preset.needs}/{preset.wants}/{preset.savings}
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
-            )}
 
-            {/* Resumen Visual de la Base Resultante */}
-            <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <span className="text-[11px] font-semibold text-primary block">
-                  Base resultante para el cálculo del 50/30/20:
-                </span>
-                <div className="text-[10px] text-on-surface-variant font-mono flex flex-wrap gap-x-2 gap-y-0.5 pt-0.5">
-                  {baseConfig.mode === "fixed" ? (
-                    <span>Monto fijo manual establecido</span>
-                  ) : (
-                    <>
-                      <span>Mesada: +{money(analytics.aporteMesada)}</span>
-                      <span>·</span>
-                      <span>Préstamos: +{money(analytics.aportePrestamos)}</span>
-                      <span>·</span>
-                      <span>Ingresos elegidos: +{money(analytics.aporteIngresos)}</span>
-                      {analytics.aporteAjustes > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>Ajustes: +{money(analytics.aporteAjustes)}</span>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomSliders(false)}
+                  className="text-primary font-semibold hover:underline cursor-pointer shrink-0"
+                >
+                  Listo
+                </button>
               </div>
-              <div className="font-mono font-black text-base text-primary self-start sm:self-auto">
-                {money(analytics.baseCalculo)}
-              </div>
-            </div>
-
-            {/* Botones de acción del panel */}
-            <div className="flex items-center justify-between pt-1 border-t border-surface-container-high/40">
-              <button
-                type="button"
-                onClick={handleResetBaseConfig}
-                className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-on-surface cursor-pointer py-1"
-                title="Restablecer a valores automáticos sugeridos"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Restablecer automáticos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowBaseConfig(false)}
-                className="px-4 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer inline-flex items-center gap-1"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Listo y aplicar</span>
-              </button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Sliders solo si elige Custom en los porcentajes */}
-      <AnimatePresence>
-        {modelKey === "custom" && showConfig && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container-high/60 space-y-3 overflow-hidden text-xs"
+      {/* Estado vacío con dona fantasma */}
+      {!analytics.hasData ? (
+        <div className="flex flex-col sm:flex-row items-center gap-5 py-2">
+          <div className="w-28 h-28 shrink-0 relative flex items-center justify-center">
+            <svg viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`} className="w-full h-full" aria-hidden="true">
+              <circle
+                cx={DONUT_CENTER}
+                cy={DONUT_CENTER}
+                r={DONUT_RADIUS}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={18}
+                className="text-surface-container-high/70"
+              />
+            </svg>
+            <span className="absolute text-[10px] font-medium text-outline uppercase tracking-wider">
+              Sin datos
+            </span>
+          </div>
+          <div className="space-y-1.5 text-center sm:text-left">
+            <p className="text-sm font-semibold text-on-surface">
+              Sin movimientos en {mesNombre}
+            </p>
+            <p className="text-xs text-on-surface-variant max-w-sm leading-relaxed">
+              Este gráfico se llena automáticamente con tus ingresos reales, intereses cobrados y gastos del mes.
+            </p>
+            <button
+              type="button"
+              onClick={() => openModal("movement", { movementType: "ingreso" })}
+              className="text-xs text-primary font-semibold hover:underline cursor-pointer pt-0.5 inline-block"
+            >
+              Registrar ingreso
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-8">
+          {/* Dona circular SVG interactiva */}
+          <div
+            className="w-40 h-40 sm:w-44 sm:h-44 mx-auto sm:mx-0 shrink-0 relative"
+            onMouseLeave={() => setActiveBucket(null)}
           >
-            <div className="flex items-center justify-between font-semibold text-on-surface">
-              <span>Personalizar metas</span>
-              <span className="font-mono text-on-surface-variant">Total: 100%</span>
+            <svg
+              viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
+              className="w-full h-full overflow-visible"
+              role="img"
+              aria-label={`Distribución del mes: ${analytics.pctNeeds}% necesidades, ${analytics.pctWants}% ocio, ${analytics.pctSavings}% ahorro`}
+            >
+              <g transform={`rotate(-90 ${DONUT_CENTER} ${DONUT_CENTER})`}>
+                <circle
+                  cx={DONUT_CENTER}
+                  cy={DONUT_CENTER}
+                  r={DONUT_RADIUS}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={18}
+                  className="text-surface-container-low"
+                />
+                {donutArcs.map((arc) => {
+                  const isActive = activeBucket === arc.key;
+                  const isDimmed = activeBucket !== null && !isActive;
+                  return (
+                    <circle
+                      key={arc.key}
+                      cx={DONUT_CENTER}
+                      cy={DONUT_CENTER}
+                      r={DONUT_RADIUS}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={isActive ? 21 : 18}
+                      strokeLinecap="butt"
+                      strokeDasharray={`${arc.dashLength} ${DONUT_CIRCUMFERENCE}`}
+                      strokeDashoffset={arc.dashOffset}
+                      className={`cursor-pointer transition-all duration-200 ${arc.strokeClass} ${
+                        isDimmed ? "opacity-35" : "opacity-100"
+                      }`}
+                      onMouseEnter={() => setActiveBucket(arc.key)}
+                      onClick={() => toggleBucket(arc.key)}
+                    />
+                  );
+                })}
+              </g>
+            </svg>
+
+            {/* Centro de la dona */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 pointer-events-none select-none">
+              {activeItem ? (
+                <>
+                  <span
+                    className={`font-heading text-2xl font-extrabold tabular-nums leading-none ${activeItem.color.textClass}`}
+                  >
+                    {activeItem.pct}%
+                  </span>
+                  <span className="text-[11px] font-semibold text-on-surface mt-1 truncate max-w-full">
+                    {activeItem.label}
+                  </span>
+                  <span className="text-[10px] font-mono text-on-surface-variant tabular-nums truncate max-w-full mt-0.5">
+                    {money(activeItem.amount)}
+                  </span>
+                </>
+              ) : analytics.hasIncome ? (
+                analytics.isExceeded ? (
+                  <>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-500">
+                      Déficit
+                    </span>
+                    <span className="font-heading text-base sm:text-lg font-extrabold text-rose-600 dark:text-rose-400 tabular-nums leading-tight truncate max-w-full mt-0.5">
+                      −{money(analytics.deficit)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-outline">
+                      Ingresos
+                    </span>
+                    <span className="font-heading text-base sm:text-lg font-extrabold text-on-surface tabular-nums leading-tight truncate max-w-full mt-0.5">
+                      {money(analytics.ingresosTotal)}
+                    </span>
+                    {analytics.interesesCobrados > 0 && (
+                      <span className="text-[10px] text-outline truncate max-w-full mt-0.5">
+                        {analytics.ingresosMovimientos > 0 ? "incl. intereses" : "intereses"}
+                      </span>
+                    )}
+                  </>
+                )
+              ) : (
+                <>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-outline">
+                    Gastos
+                  </span>
+                  <span className="font-heading text-base sm:text-lg font-extrabold text-on-surface tabular-nums leading-tight truncate max-w-full mt-0.5">
+                    {money(analytics.totalSalidas)}
+                  </span>
+                </>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-[10px] uppercase font-semibold text-on-surface-variant block mb-1">
-                  Necesidades ({customNeeds}%)
-                </label>
-                <input
-                  type="range"
-                  min="30"
-                  max="80"
-                  step="5"
-                  value={customNeeds}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setCustomNeeds(val);
-                    if (val + customWants > 95) setCustomWants(Math.max(5, 95 - val));
+          </div>
+
+          {/* Lista limpia de 3 filas sincronizada con la dona */}
+          <div className="flex-1 min-w-0 divide-y divide-surface-container-low">
+            {bucketItems.map((item) => {
+              const isActive = activeBucket === item.key;
+
+              return (
+                <div
+                  key={item.key}
+                  onMouseEnter={() => setActiveBucket(item.key)}
+                  onMouseLeave={() => setActiveBucket(null)}
+                  onClick={() => toggleBucket(item.key)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleBucket(item.key);
+                    }
                   }}
-                  className="w-full accent-blue-600"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase font-semibold text-on-surface-variant block mb-1">
-                  Deseos ({customWants}%)
-                </label>
-                <input
-                  type="range"
-                  min="5"
-                  max="50"
-                  step="5"
-                  value={customWants}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    if (customNeeds + val <= 95) setCustomWants(val);
-                  }}
-                  className="w-full accent-amber-500"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase font-semibold text-on-surface-variant block mb-1">
-                  Ahorro ({customSavings}%)
-                </label>
-                <div className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400 pt-1">
-                  {customSavings}% restante
+                  className={`py-3 px-2.5 -mx-2.5 rounded-xl transition-colors cursor-pointer space-y-1 ${
+                    isActive
+                      ? "bg-surface-container-low/75"
+                      : "hover:bg-surface-container-low/50"
+                  }`}
+                >
+                  {/* Línea 1: color + nombre + objetivo vs monto + % real */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.color.dotClass}`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-semibold text-on-surface truncate">
+                        {item.label}
+                      </span>
+                      <span className="text-[11px] text-outline whitespace-nowrap shrink-0">
+                        {item.targetLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                      <span className="font-heading text-sm sm:text-base font-bold text-on-surface">
+                        {money(item.amount)}
+                      </span>
+                      <span
+                        className={`font-mono text-xs font-semibold min-w-[2.5rem] text-right ${
+                          item.isExceeded
+                            ? item.color.textClass
+                            : "text-on-surface-variant"
+                        }`}
+                      >
+                        {item.pct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Línea 2: explicación directa en lenguaje humano */}
+                  <p className="text-xs text-on-surface-variant pl-[18px] tabular-nums leading-snug">
+                    {!analytics.hasIncome ? (
+                      <>Representa el {item.pct}% de tus gastos del mes</>
+                    ) : item.key === "savings" ? (
+                      <>
+                        Meta {money(item.limitAmount)} ·{" "}
+                        {item.isMet ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                            Cumplida
+                          </span>
+                        ) : item.amount > 0 ? (
+                          <span>Te faltan {money(item.disponibleReal)}</span>
+                        ) : (
+                          <span className="text-rose-600 dark:text-rose-400 font-medium">
+                            Sin ahorro este mes
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        Límite {money(item.limitAmount)} ·{" "}
+                        {item.isExceeded ? (
+                          <span className={`${item.color.textClass} font-medium`}>
+                            Te pasaste {money(item.overAmount)}
+                          </span>
+                        ) : item.noBalanceLeft ? (
+                          <span className="text-rose-600 dark:text-rose-400 font-medium">
+                            Sin saldo disponible este mes
+                          </span>
+                        ) : item.cappedByTotal ? (
+                          <span>Te quedan {money(item.disponibleReal)} disponibles</span>
+                        ) : (
+                          <span>Te quedan {money(item.disponibleReal)}</span>
+                        )}
+                      </>
+                    )}
+                  </p>
                 </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Barra Única y Limpia de Distribución */}
-      <div className="space-y-2">
-        <div className="h-1.5 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex gap-0.5">
-          {analytics.hasData ? (
-            <>
-              {analytics.pctNeeds > 0 && (
-                <motion.div
-                  layout
-                  className="h-full bg-blue-500 rounded-l-full transition-all duration-300"
-                  style={{ width: `${analytics.pctNeeds}%` }}
-                  title={`Necesidades: ${analytics.pctNeeds}% (${money(analytics.gastoNeeds)})`}
-                />
-              )}
-              {analytics.pctWants > 0 && (
-                <motion.div
-                  layout
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: `${analytics.pctWants}%` }}
-                  title={`Ocio y Deseos: ${analytics.pctWants}% (${money(analytics.gastoWants)})`}
-                />
-              )}
-              {analytics.pctSavings > 0 && (
-                <motion.div
-                  layout
-                  className="h-full bg-emerald-500 rounded-r-full transition-all duration-300"
-                  style={{ width: `${analytics.pctSavings}%` }}
-                  title={`Ahorro libre: ${analytics.pctSavings}% (${money(analytics.ahorroDisponible)})`}
-                />
-              )}
-            </>
-          ) : (
-            <div className="h-full w-full bg-surface-container rounded-full opacity-40" />
-          )}
+              );
+            })}
+          </div>
         </div>
+      )}
+
+      {/* Aviso sutil condicional */}
+      {analytics.hasData && !analytics.hasIncome ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-surface-container-low text-xs text-on-surface-variant">
+          <span>
+            Sin ingresos registrados este mes — registra uno para calcular tus límites.
+          </span>
+          <button
+            type="button"
+            onClick={() => openModal("movement", { movementType: "ingreso" })}
+            className="text-primary font-semibold hover:underline cursor-pointer shrink-0"
+          >
+            Registrar ingreso
+          </button>
+        </div>
+      ) : analytics.isExceeded ? (
+        <p className="text-xs text-rose-600 dark:text-rose-400 pt-3 border-t border-surface-container-low tabular-nums">
+          Tus gastos superan tus ingresos del mes por {money(analytics.deficit)}.
+        </p>
+      ) : null}
       </div>
-
-      {/* 3 Columnas limpias sin cajas anidadas */}
-      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-surface-container-low">
-        {/* Necesidades */}
-        <div className="py-3 md:py-1 md:pr-4 first:pt-0 space-y-1">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
-              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-              Necesidades ({currentConfig.needs}%)
-            </span>
-            <span className="font-mono text-[11px] text-outline tabular-nums">
-              {analytics.pctNeeds}%
-            </span>
-          </div>
-          <div className="font-heading text-lg font-extrabold text-on-surface tabular-nums">
-            {money(analytics.gastoNeeds)}
-          </div>
-          <p className="text-[11px] text-on-surface-variant tabular-nums">
-            Meta {money(analytics.cupoNeeds)} ·{" "}
-            {analytics.disponibleNeeds >= 0 ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                Quedan {money(analytics.disponibleNeeds)}
-              </span>
-            ) : (
-              <span className="text-rose-600 dark:text-rose-400 font-medium">
-                +{money(Math.abs(analytics.disponibleNeeds))} excedido
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Deseos & Ocio */}
-        <div className="py-3 md:py-1 md:px-4 space-y-1">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
-              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-              Ocio ({currentConfig.wants}%)
-            </span>
-            <span className="font-mono text-[11px] text-outline tabular-nums">
-              {analytics.pctWants}%
-            </span>
-          </div>
-          <div className="font-heading text-lg font-extrabold text-on-surface tabular-nums">
-            {money(analytics.gastoWants)}
-          </div>
-          <p className="text-[11px] text-on-surface-variant tabular-nums">
-            Meta {money(analytics.cupoWants)} ·{" "}
-            {analytics.disponibleWants >= 0 ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                Quedan {money(analytics.disponibleWants)}
-              </span>
-            ) : (
-              <span className="text-rose-600 dark:text-rose-400 font-medium">
-                +{money(Math.abs(analytics.disponibleWants))} excedido
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Ahorro */}
-        <div className="py-3 md:py-1 md:pl-4 last:pb-0 space-y-1">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              Ahorro ({currentConfig.savings}%)
-            </span>
-            <span className="font-mono text-[11px] text-outline tabular-nums">
-              {analytics.pctSavings}%
-            </span>
-          </div>
-          <div className="font-heading text-lg font-extrabold text-primary tabular-nums">
-            {money(analytics.ahorroDisponible)}
-          </div>
-          <p className="text-[11px] text-on-surface-variant tabular-nums">
-            Meta {money(analytics.metaSavings)} ·{" "}
-            {analytics.ahorroDisponible >= analytics.metaSavings && analytics.ahorroDisponible > 0 ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Cumplido</span>
-            ) : analytics.ahorroDisponible > 0 ? (
-              <span className="text-amber-600 dark:text-amber-400 font-medium">
-                Faltan {money(analytics.metaSavings - analytics.ahorroDisponible)}
-              </span>
-            ) : (
-              <span className="text-rose-500 font-medium">Sin remanente</span>
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* Nota discreta sin caja */}
-      <p className="text-xs text-outline pt-2 border-t border-surface-container-low leading-relaxed">
-        {consejoSimple}
-      </p>
-    </motion.div>
+    </section>
   );
 }
