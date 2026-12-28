@@ -142,6 +142,10 @@ export function DashboardShell({
   const [showAccountDropdown, setShowAccountDropdown] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileQuickActionOpen, setMobileQuickActionOpen] = useState(false);
+  const [dockVisible, setDockVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
+  const scrollDeltaRef = useRef(0);
+  const scrollRafRef = useRef<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   const [isSidebarTransitioning, setIsSidebarTransitioning] = useState(false);
   const sidebarTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -293,6 +297,62 @@ export function DashboardShell({
     };
   }, [showWorkspaceDropdown, showAlertsDropdown, showAccountDropdown, mobileNavOpen, mobileQuickActionOpen]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const getMaxScroll = () =>
+      Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    lastScrollYRef.current = Math.min(Math.max(0, window.scrollY), getMaxScroll());
+    scrollDeltaRef.current = 0;
+
+    const handleScroll = () => {
+      if (scrollRafRef.current !== null) return;
+      scrollRafRef.current = window.requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        const maxScroll = getMaxScroll();
+        const clampedY = Math.min(Math.max(0, window.scrollY), maxScroll);
+
+        if (clampedY <= 16) {
+          setDockVisible(true);
+          lastScrollYRef.current = clampedY;
+          scrollDeltaRef.current = 0;
+          return;
+        }
+
+        const delta = clampedY - lastScrollYRef.current;
+        lastScrollYRef.current = clampedY;
+        if (delta === 0) return;
+
+        // Reiniciar acumulador si cambia la dirección del scroll
+        if (
+          (delta > 0 && scrollDeltaRef.current < 0) ||
+          (delta < 0 && scrollDeltaRef.current > 0)
+        ) {
+          scrollDeltaRef.current = 0;
+        }
+
+        scrollDeltaRef.current += delta;
+
+        if (scrollDeltaRef.current >= 24 && clampedY > 40) {
+          setDockVisible(false);
+          scrollDeltaRef.current = 0;
+        } else if (scrollDeltaRef.current <= -18) {
+          setDockVisible(true);
+          scrollDeltaRef.current = 0;
+        }
+      });
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, []);
+
   const handleSwitchWorkspace = (
     id: string,
     nombre: string,
@@ -374,12 +434,14 @@ export function DashboardShell({
     setPrevPath(pathname);
     setMobileNavOpen(false);
     setMobileQuickActionOpen(false);
+    setDockVisible(true);
     setOptimisticPath(null);
     setShowWorkspaceDropdown(false);
     setShowAlertsDropdown(false);
     setShowAccountDropdown(false);
   }
 
+  const isDockShown = dockVisible || mobileQuickActionOpen || mobileNavOpen;
   const isRouteLoading = optimisticPath !== null && pathname !== optimisticPath;
   const activePath = isRouteLoading ? optimisticPath : pathname;
   const avatarLetters = userEmail ? userEmail.slice(0, 2).toUpperCase() : "FP";
@@ -1363,7 +1425,7 @@ export function DashboardShell({
         </header>
 
         {/* Children Rendered Instantly */}
-        <main className="w-full max-w-full min-w-0 pt-20 px-3 sm:px-8 pb-24 md:pb-12 min-h-[calc(100dvh-4rem)] overflow-x-hidden">
+        <main className="w-full max-w-full min-w-0 pt-20 px-3 sm:px-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-12 min-h-[calc(100dvh-4rem)] overflow-x-hidden">
           {isRouteLoading ? <DashboardRouteSkeleton path={optimisticPath} /> : children}
         </main>
       </div>
@@ -1391,7 +1453,7 @@ export function DashboardShell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 15, scale: 0.95 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="fixed bottom-20 left-4 right-4 z-50 md:hidden bg-surface-container-lowest/95 backdrop-blur-md border border-surface-container-high/80 rounded-2xl p-2.5 shadow-2xl space-y-1"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 max-w-md mx-auto z-50 md:hidden bg-surface-container-lowest/95 backdrop-blur-md border border-surface-container-high/80 rounded-2xl p-2.5 shadow-2xl space-y-1"
           >
             <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center justify-between border-b border-surface-container-low mb-1">
               <span>Acción rápida</span>
@@ -1426,161 +1488,151 @@ export function DashboardShell({
         )}
       </AnimatePresence>
 
-      {/* Dock / Barra de Navegación Móvil Inferior Centrada Simétrica */}
-      <nav
-        aria-label="Navegación principal móvil"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-xl border-t border-surface-container-high/60 px-3 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.06)]"
+      {/* Dock / Barra Flotante Tipo Cápsula Móvil (auto-ocultamiento suave al bajar) */}
+      <div
+        className={`md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isDockShown ? "translate-y-0" : "translate-y-[calc(100%+1.5rem)]"
+        }`}
       >
-        <div className="max-w-md mx-auto grid grid-cols-5 items-center justify-items-center w-full">
-          {/* Inicio */}
-          <Link
-            href="/inicio"
-            prefetch={true}
-            onClick={() => {
-              setMobileQuickActionOpen(false);
-              setMobileNavOpen(false);
-              navigateTo("/inicio");
-            }}
-            className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-              activePath === "/inicio"
-                ? "text-primary font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <div className="relative">
-              <LayoutDashboard className="w-5 h-5" />
-              {activePath === "/inicio" && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-              )}
-            </div>
-            <span className="text-[10px] truncate max-w-full">Inicio</span>
-          </Link>
+        <nav
+          aria-label="Navegación principal móvil"
+          className="pointer-events-auto max-w-md mx-auto bg-surface-container-lowest/90 dark:bg-surface-container-lowest/85 backdrop-blur-xl border border-surface-container-high/80 rounded-[22px] px-2 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_10px_36px_rgba(0,0,0,0.45)]"
+        >
+          <div className="grid grid-cols-5 items-center justify-items-center w-full gap-0.5">
+            {/* Inicio */}
+            <Link
+              href="/inicio"
+              prefetch={true}
+              onClick={() => {
+                setMobileQuickActionOpen(false);
+                setMobileNavOpen(false);
+                navigateTo("/inicio");
+              }}
+              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-colors cursor-pointer text-center ${
+                activePath === "/inicio"
+                  ? "bg-primary/10 text-primary font-bold"
+                  : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/60"
+              }`}
+            >
+              <LayoutDashboard className="w-[19px] h-[19px]" />
+              <span className="text-[10px] leading-tight truncate max-w-full">Inicio</span>
+            </Link>
 
-          {/* 2.º slot contextual: Movimientos (Personal) o Préstamos (Mixto / Préstamos) */}
-          {(() => {
-            const Slot2Icon = dockSlot2.icon;
-            const isSlot2Active = activePath === dockSlot2.path;
-            const showBadge = dockSlot2.key === "prestamos" && totals.lateCount > 0;
-            return (
-              <Link
-                href={dockSlot2.path}
-                prefetch={true}
+            {/* 2.º slot contextual: Movimientos (Personal) o Préstamos (Mixto / Préstamos) */}
+            {(() => {
+              const Slot2Icon = dockSlot2.icon;
+              const isSlot2Active = activePath === dockSlot2.path;
+              const showBadge = dockSlot2.key === "prestamos" && totals.lateCount > 0;
+              return (
+                <Link
+                  href={dockSlot2.path}
+                  prefetch={true}
+                  onClick={() => {
+                    setMobileQuickActionOpen(false);
+                    setMobileNavOpen(false);
+                    navigateTo(dockSlot2.path);
+                  }}
+                  className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-colors cursor-pointer text-center ${
+                    isSlot2Active
+                      ? "bg-primary/10 text-primary font-bold"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/60"
+                  }`}
+                >
+                  <div className="relative">
+                    <Slot2Icon className="w-[19px] h-[19px]" />
+                    {showBadge && (
+                      <span
+                        className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-error text-on-error text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface-container-lowest tabular-nums"
+                        aria-label={`${totals.lateCount} préstamos con atraso`}
+                      >
+                        {totals.lateCount > 9 ? "9+" : totals.lateCount}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] leading-tight truncate max-w-full">{dockSlot2.label}</span>
+                </Link>
+              );
+            })()}
+
+            {/* Botón Central de Acción Rápida (+) integrado al ras */}
+            <div className="w-full flex items-center justify-center">
+              <button
+                type="button"
                 onClick={() => {
-                  setMobileQuickActionOpen(false);
                   setMobileNavOpen(false);
-                  navigateTo(dockSlot2.path);
+                  setShowWorkspaceDropdown(false);
+                  setShowAlertsDropdown(false);
+                  setShowAccountDropdown(false);
+                  setMobileQuickActionOpen((v) => !v);
                 }}
-                className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-                  isSlot2Active
-                    ? "text-primary font-bold"
-                    : "text-on-surface-variant hover:text-on-surface"
+                className={`w-11 h-10 rounded-2xl flex items-center justify-center shadow-sm transition-all duration-200 cursor-pointer active:scale-95 ${
+                  mobileQuickActionOpen
+                    ? "bg-on-surface text-surface-container-lowest rotate-45"
+                    : "bg-primary text-on-primary hover:bg-primary-container shadow-primary/25"
                 }`}
+                aria-label={mobileQuickActionOpen ? "Cerrar menú rápido" : "Acción rápida"}
               >
-                <div className="relative">
-                  <Slot2Icon className="w-5 h-5" />
-                  {showBadge && (
-                    <span
-                      className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-error text-on-error text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface-container-lowest tabular-nums"
-                      aria-label={`${totals.lateCount} préstamos con atraso`}
-                    >
-                      {totals.lateCount > 9 ? "9+" : totals.lateCount}
-                    </span>
-                  )}
-                  {isSlot2Active && (
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-                  )}
-                </div>
-                <span className="text-[10px] truncate max-w-full">{dockSlot2.label}</span>
-              </Link>
-            );
-          })()}
+                <Plus className="w-5 h-5 transition-transform" />
+              </button>
+            </div>
 
-          {/* Botón Central de Acción Rápida (+) */}
-          <div className="w-full flex items-center justify-center">
+            {/* 4.º slot contextual: Cuentas (Personal), Cobros (Préstamos) o Movimientos (Mixto) */}
+            {(() => {
+              const Slot4Icon = dockSlot4.icon;
+              const isSlot4Active = activePath === dockSlot4.path;
+              return (
+                <Link
+                  href={dockSlot4.path}
+                  prefetch={true}
+                  onClick={() => {
+                    setMobileQuickActionOpen(false);
+                    setMobileNavOpen(false);
+                    navigateTo(dockSlot4.path);
+                  }}
+                  className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-colors cursor-pointer text-center ${
+                    isSlot4Active
+                      ? "bg-primary/10 text-primary font-bold"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/60"
+                  }`}
+                >
+                  <Slot4Icon className="w-[19px] h-[19px]" />
+                  <span className="text-[10px] leading-tight truncate max-w-full">{dockSlot4.label}</span>
+                </Link>
+              );
+            })()}
+
+            {/* Más Secciones */}
             <button
               type="button"
               onClick={() => {
-                setMobileNavOpen(false);
+                setMobileQuickActionOpen(false);
                 setShowWorkspaceDropdown(false);
                 setShowAlertsDropdown(false);
                 setShowAccountDropdown(false);
-                setMobileQuickActionOpen((v) => !v);
+                setMobileNavOpen((v) => !v);
               }}
-              className={`-mt-5 w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer ${
-                mobileQuickActionOpen
-                  ? "bg-on-surface text-surface-container-lowest rotate-45 scale-105"
-                  : "bg-primary text-on-primary hover:bg-primary-container shadow-primary/25 hover:scale-105"
+              className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-colors cursor-pointer text-center ${
+                isMoreActive || mobileNavOpen
+                  ? "bg-primary/10 text-primary font-bold"
+                  : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/60"
               }`}
-              aria-label={mobileQuickActionOpen ? "Cerrar menú rápido" : "Acción rápida"}
+              aria-label="Abrir más secciones"
+              aria-expanded={mobileNavOpen}
             >
-              <Plus className="w-6 h-6 transition-transform" />
+              <div className="relative">
+                <LayoutGrid className="w-[19px] h-[19px]" />
+                {hasLateInMore && !mobileNavOpen && (
+                  <span
+                    className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"
+                    aria-label="Hay préstamos con atraso en Más"
+                  />
+                )}
+              </div>
+              <span className="text-[10px] leading-tight truncate max-w-full">Más</span>
             </button>
           </div>
-
-          {/* 4.º slot contextual: Cuentas (Personal), Cobros (Préstamos) o Movimientos (Mixto) */}
-          {(() => {
-            const Slot4Icon = dockSlot4.icon;
-            const isSlot4Active = activePath === dockSlot4.path;
-            return (
-              <Link
-                href={dockSlot4.path}
-                prefetch={true}
-                onClick={() => {
-                  setMobileQuickActionOpen(false);
-                  setMobileNavOpen(false);
-                  navigateTo(dockSlot4.path);
-                }}
-                className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-                  isSlot4Active
-                    ? "text-primary font-bold"
-                    : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                <div className="relative">
-                  <Slot4Icon className="w-5 h-5" />
-                  {isSlot4Active && (
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-                  )}
-                </div>
-                <span className="text-[10px] truncate max-w-full">{dockSlot4.label}</span>
-              </Link>
-            );
-          })()}
-
-          {/* Más Secciones */}
-          <button
-            type="button"
-            onClick={() => {
-              setMobileQuickActionOpen(false);
-              setShowWorkspaceDropdown(false);
-              setShowAlertsDropdown(false);
-              setShowAccountDropdown(false);
-              setMobileNavOpen((v) => !v);
-            }}
-            className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer text-center ${
-              isMoreActive || mobileNavOpen
-                ? "text-primary font-bold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-            aria-label="Abrir más secciones"
-            aria-expanded={mobileNavOpen}
-          >
-            <div className="relative">
-              <LayoutGrid className="w-5 h-5" />
-              {hasLateInMore && !mobileNavOpen && (
-                <span
-                  className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"
-                  aria-label="Hay préstamos con atraso en Más"
-                />
-              )}
-              {(isMoreActive || mobileNavOpen) && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
-              )}
-            </div>
-            <span className="text-[10px] truncate max-w-full">Más</span>
-          </button>
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       {/* Notificación Circular Animada Estilo Móvil con Timbre Armónico */}
       <NotificationToast message={successNotice} onClose={() => setSuccessNotice(null)} />
