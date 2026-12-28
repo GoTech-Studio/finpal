@@ -162,7 +162,7 @@ export function SkeletonReportes() {
           <div className="h-3.5 w-60 sm:w-80 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-nowrap">
-          <div className="h-9 w-9 sm:w-28 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-9 w-28 sm:w-32 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
           <div className="h-9 w-24 sm:w-28 bg-primary/20 rounded-xl" />
         </div>
       </div>
@@ -173,7 +173,7 @@ export function SkeletonReportes() {
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className={`flex-1 lg:flex-initial lg:w-16 h-8 rounded-lg ${
+              className={`flex-1 lg:flex-initial lg:w-16 h-7 rounded-lg ${
                 idx === 0 ? "bg-surface-container-lowest shadow-2xs" : "bg-surface-container/60"
               }`}
             />
@@ -285,7 +285,7 @@ export function SkeletonPrestamos() {
           <div className="h-7 w-52 max-w-full bg-surface-container-high rounded-xl" />
           <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
-        <div className="h-10 w-full sm:w-36 bg-primary/20 rounded-xl shrink-0" />
+        <div className="h-9 w-full sm:w-36 bg-primary/20 rounded-xl shrink-0" />
       </div>
 
       {/* 4 KPIs ligeros */}
@@ -318,15 +318,15 @@ export function SkeletonPrestamos() {
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className={`h-8 flex-1 sm:flex-initial sm:w-20 rounded-lg shrink-0 ${
+              className={`h-7 flex-1 sm:flex-initial sm:w-20 rounded-lg shrink-0 ${
                 idx === 0 ? "bg-surface-container-lowest shadow-2xs" : "bg-surface-container/60"
               }`}
             />
           ))}
         </div>
         <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-          <div className="h-10 flex-1 sm:max-w-xs sm:w-56 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
-          <div className="hidden sm:flex h-10 w-20 bg-surface-container-low border border-surface-container-high/50 rounded-xl shrink-0" />
+          <div className="h-9 flex-1 sm:max-w-xs sm:w-56 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
+          <div className="hidden sm:flex h-9 w-[68px] bg-surface-container-low border border-surface-container-high/50 rounded-xl shrink-0" />
         </div>
       </div>
 
@@ -400,8 +400,8 @@ export function SkeletonContactos() {
           <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="h-10 flex-1 sm:flex-initial sm:w-28 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
-          <div className="h-10 flex-1 sm:flex-initial sm:w-36 bg-primary/20 rounded-xl" />
+          <div className="h-9 flex-1 sm:flex-initial sm:w-28 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
+          <div className="h-9 flex-1 sm:flex-initial sm:w-36 bg-primary/20 rounded-xl" />
         </div>
       </div>
 
@@ -476,7 +476,7 @@ export function SkeletonPagos() {
           <div className="h-7 w-48 max-w-full bg-surface-container-high rounded-xl" />
           <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
-        <div className="h-10 w-full sm:w-36 bg-primary/20 rounded-xl shrink-0" />
+        <div className="h-9 w-full sm:w-36 bg-primary/20 rounded-xl shrink-0" />
       </div>
 
       {/* Filtros + Buscador + Switcher */}
@@ -550,15 +550,38 @@ export function SkeletonCuentas() {
     <div className="w-full max-w-7xl mx-auto space-y-6 skeleton-shimmer" aria-busy="true" aria-label="Cargando cuentas">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60">
-        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-          <div className="h-8 w-44 sm:w-52 bg-surface-container-high rounded-xl" />
-          <div className="h-6 w-28 bg-emerald-500/12 border border-emerald-500/20 rounded-lg" />
+        <div className="space-y-1.5 min-w-0">
+          <div className="h-7 w-48 max-w-full bg-surface-container-high rounded-xl" />
+          <div className="h-3.5 w-72 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-nowrap">
-          <div className="h-9 w-9 sm:w-24 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
           <div className="h-9 w-9 sm:w-20 bg-surface-container-lowest border border-surface-container-high/70 rounded-xl" />
           <div className="h-9 w-28 sm:w-32 bg-primary/20 rounded-xl" />
         </div>
+      </div>
+
+      {/* Franja de liquidez total disponible */}
+      <div className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl px-5 py-4 sm:px-6 sm:py-5 shadow-2xs flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="h-3 w-36 bg-surface-container rounded" />
+          <div className="h-8 sm:h-9 w-40 max-w-full bg-surface-container-high rounded-lg" />
+        </div>
+        <div className="flex flex-wrap items-center gap-5 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-surface-container-high/60 shrink-0">
+          <div className="space-y-1.5">
+            <div className="h-3 w-20 bg-surface-container rounded" />
+            <div className="h-4 w-16 bg-surface-container-high rounded" />
+          </div>
+          <div className="pl-5 sm:pl-6 border-l border-surface-container-high/70 space-y-1.5">
+            <div className="h-3 w-16 bg-surface-container rounded" />
+            <div className="h-4 w-28 bg-surface-container-high rounded" />
+          </div>
+        </div>
+      </div>
+
+      {/* Selector Activas / Archivadas */}
+      <div className="inline-flex items-center gap-1 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50">
+        <div className="h-7 w-24 rounded-lg bg-surface-container-lowest shadow-2xs" />
+        <div className="h-7 w-24 rounded-lg bg-surface-container/60" />
       </div>
 
       {/* Grid de Tarjetas de Cuenta */}
@@ -602,7 +625,7 @@ export function SkeletonMovimientos() {
           <div className="h-3.5 w-60 max-w-full bg-surface-container rounded-md" />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="h-9 w-9 sm:w-10 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl shrink-0" />
+          <div className="h-9 flex-1 sm:flex-initial sm:w-48 bg-surface-container-lowest border border-surface-container-high/80 rounded-xl" />
           <div className="h-9 flex-1 sm:flex-initial sm:w-44 bg-primary/20 rounded-xl" />
         </div>
       </div>

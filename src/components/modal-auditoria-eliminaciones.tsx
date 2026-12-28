@@ -318,7 +318,7 @@ export function ModalAuditoriaEliminaciones({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-surface-container text-on-surface hover:bg-surface-container-high text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-surface-container text-on-surface hover:bg-surface-container-high text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Cerrar
             </button>

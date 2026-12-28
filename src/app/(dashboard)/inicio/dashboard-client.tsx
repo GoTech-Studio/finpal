@@ -501,7 +501,7 @@ export function ModalDetalleNota({
           <button
             type="button"
             onClick={handleCopiar}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-surface-container-high bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl border border-surface-container-high bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer whitespace-nowrap"
           >
             {copiado ? (
               <>
@@ -518,7 +518,7 @@ export function ModalDetalleNota({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             Cerrar
           </button>
@@ -1048,19 +1048,19 @@ function DashboardView({
             {tipoEspacio !== "prestamos" && (
               <>
                 <button
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-emerald-500/10 border border-surface-container-high/80 hover:border-emerald-500/35 text-emerald-700 dark:text-emerald-400 font-semibold text-xs transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-emerald-500/10 border border-surface-container-high/80 hover:border-emerald-500/35 text-emerald-700 dark:text-emerald-400 font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
                   type="button"
                   onClick={() => openModal("movement", { movementType: "ingreso" })}
                 >
-                  <ArrowDownLeft className="w-3.5 h-3.5" />
+                  <ArrowDownLeft className="w-4 h-4 shrink-0" />
                   <span>Ingreso</span>
                 </button>
                 <button
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-rose-500/10 border border-surface-container-high/80 hover:border-rose-500/35 text-rose-600 dark:text-rose-400 font-semibold text-xs transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-lowest hover:bg-rose-500/10 border border-surface-container-high/80 hover:border-rose-500/35 text-rose-600 dark:text-rose-400 font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
                   type="button"
                   onClick={() => openModal("movement", { movementType: "gasto" })}
                 >
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <ArrowUpRight className="w-4 h-4 shrink-0" />
                   <span>Gasto</span>
                 </button>
               </>
@@ -1068,19 +1068,19 @@ function DashboardView({
             {tipoEspacio !== "personal" && (
               <>
                 <button
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
                   type="button"
                   onClick={() => openModal("payment")}
                 >
-                  <ReceiptText className="w-3.5 h-3.5 text-primary" />
+                  <ReceiptText className="w-4 h-4 text-primary shrink-0" />
                   <span>Cobro</span>
                 </button>
                 <button
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs shadow-xs transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs shadow-xs transition-all cursor-pointer whitespace-nowrap"
                   type="button"
                   onClick={() => openModal("loan")}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4 shrink-0" />
                   <span>Préstamo</span>
                 </button>
               </>
@@ -1120,9 +1120,9 @@ function DashboardView({
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap"
           >
-            <Sliders className="w-4 h-4" />
+            <Sliders className="w-4 h-4 shrink-0" />
             <span>Añadir indicadores al panel</span>
           </button>
         </div>
@@ -1892,7 +1892,7 @@ function ContactosView({
   };
 
   const [pagina, setPagina] = useState(1);
-  const [porPagina, setPorPagina] = useState(12);
+  const [porPagina, setPorPagina] = useState(9);
 
   const contactosFiltrados = useMemo(() => {
     return contactos.filter((c) => {
@@ -1938,17 +1938,17 @@ function ContactosView({
           <button
             type="button"
             onClick={toggleArchivados}
-            className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+            className={`h-9 px-3.5 rounded-xl border text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
               showArchivados
                 ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                 : "border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface"
             }`}
           >
-            <Archive className="w-4 h-4" />
+            <Archive className="w-4 h-4 shrink-0" />
             <span>{showArchivados ? "Ocultar archivados" : "Archivados"}</span>
           </button>
-          <button className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer" onClick={openModal}>
-            <Plus className="w-4 h-4" /><span>Nuevo contacto</span>
+          <button className="flex-1 sm:flex-initial h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap" onClick={openModal}>
+            <Plus className="w-4 h-4 shrink-0" /><span>Nuevo contacto</span>
           </button>
         </div>
       </motion.div>
@@ -2324,8 +2324,8 @@ function ContactosView({
         pageSize={porPagina}
         onPageChange={setPagina}
         onPageSizeChange={setPorPagina}
-        options={[12, 24, 48]}
-      />    </div>
+      />
+    </div>
   );
 }
 
@@ -2335,7 +2335,7 @@ function PaginationBar({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  options = [9, 18, 30],
+  options = [9, 18, 36],
 }: {
   totalItems: number;
   page: number;
@@ -2568,8 +2568,8 @@ function PrestamosView({
           <p className="text-xs text-on-surface-variant mt-0.5">Cartera de préstamos, ventas a crédito, amortizaciones y expedientes activos.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer" onClick={openModal}>
-            <Plus className="w-4 h-4" /><span>Nuevo préstamo</span>
+          <button className="flex-1 sm:flex-initial h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap" onClick={openModal}>
+            <Plus className="w-4 h-4 shrink-0" /><span>Nuevo préstamo</span>
           </button>
         </div>
       </motion.div>
@@ -3287,8 +3287,8 @@ function PagosView({
           <h1 className="font-heading text-2xl font-extrabold text-on-surface">Cobros recibidos</h1>
           <p className="text-xs text-on-surface-variant mt-0.5">Comprobantes digitales de pago, historial de cuotas y reversión segura.</p>
         </div>
-        <button className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer" onClick={openModal}>
-          <Plus className="w-4 h-4" /><span>Registrar cobro</span>
+        <button className="w-full sm:w-auto h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap" onClick={openModal}>
+          <Plus className="w-4 h-4 shrink-0" /><span>Registrar cobro</span>
         </button>
       </motion.div>
 
@@ -3942,6 +3942,7 @@ function ModalDetalleCuenta({
   onOpenMovement: () => void;
 }) {
   const TipoIcon = TIPO_CONFIG[cuenta.tipo]?.icon ?? Landmark;
+  const variacion = (Number(cuenta.saldo) || 0) - (Number(cuenta.saldo_inicial) || 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3957,100 +3958,116 @@ function ModalDetalleCuenta({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 select-none"
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 12 }}
-        transition={{ type: "spring", stiffness: 380, damping: 28 }}
-        className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 relative select-text"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Detalles de ${cuenta.nombre}`}
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 20, scale: 0.98 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="bg-surface-container-lowest border-t sm:border border-surface-container-high/80 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden select-text"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Encabezado del Detalle */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-surface-container-high/60">
+        <div className="h-[3px] w-full" style={{ backgroundColor: theme.dot }} />
+
+        <div className="flex justify-center sm:hidden pt-2.5 -mb-1" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-outline-variant/60" />
+        </div>
+
+        {/* Encabezado */}
+        <div className="px-5 pt-4 pb-3.5 border-b border-surface-container-high/60 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs ${theme.iconCls}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${theme.iconCls}`}>
               <TipoIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-heading text-lg font-bold text-on-surface truncate">
+              <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface truncate leading-tight">
                 {cuenta.nombre}
               </h2>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className={`inline-flex items-center font-mono text-[10px] font-bold px-2 py-0.5 rounded-md border ${theme.badgeCls}`}>
-                  {tipoLabel}
-                </span>
-                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface-container text-on-surface-variant border border-surface-container-high/60">
-                  {cuenta.codigo_moneda}
-                </span>
-              </div>
+              <p className="text-xs text-on-surface-variant mt-0.5 truncate">
+                {tipoLabel} · {cuenta.codigo_moneda}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
             aria-label="Cerrar detalles"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Saldo Principal Destacado */}
-        <div className="p-4 rounded-xl bg-surface-container-low/70 border border-surface-container-high/60 flex items-baseline justify-between">
+        {/* Cuerpo */}
+        <div className="px-5 py-5 space-y-5">
+          {/* Saldo editorial */}
           <div>
-            <span className="font-mono text-[10px] uppercase font-bold text-outline block">
-              Dinero disponible
-            </span>
-            <p className="font-mono text-2xl sm:text-3xl font-extrabold text-on-surface mt-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+              Saldo disponible
+            </p>
+            <p className="font-heading text-3xl sm:text-[2rem] font-extrabold text-on-surface tracking-tight tabular-nums mt-1">
               {money(cuenta.saldo)}
             </p>
-          </div>
-          <span className="font-mono text-xs font-bold text-primary">
-            {cuenta.codigo_moneda}
-          </span>
-        </div>
-
-        {/* Detalles de la cuenta */}
-        <div className="space-y-2 text-xs">
-          <div className="flex items-center justify-between py-1.5 border-b border-surface-container-high/40">
-            <span className="text-on-surface-variant">Empezó con</span>
-            <span className="font-mono font-semibold text-on-surface">
-              {money(cuenta.saldo_inicial)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between py-1.5 border-b border-surface-container-high/40">
-            <span className="text-on-surface-variant">Estado</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              {cuenta.es_activa ? "En uso" : "Archivada / Inactiva"}
-            </span>
-          </div>
-
-          {cuenta.created_at && (
-            <div className="flex items-center justify-between py-1.5 border-b border-surface-container-high/40">
-              <span className="text-on-surface-variant">Creada el</span>
-              <span className="font-mono text-on-surface">
-                {formatDateEs(cuenta.created_at)}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+                <span
+                  className={
+                    cuenta.es_activa
+                      ? "safari-dot-green"
+                      : "w-1.5 h-1.5 rounded-full bg-outline/60 inline-block"
+                  }
+                />
+                <span>{cuenta.es_activa ? "Activa" : "Archivada"}</span>
               </span>
+              {variacion !== 0 && (
+                <span
+                  className={`font-mono text-[11px] font-semibold tabular-nums ${
+                    variacion > 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {variacion > 0 ? "+" : "-"}
+                  {money(Math.abs(variacion))} desde inicio
+                </span>
+              )}
             </div>
-          )}
+          </div>
+
+          {/* Metadatos compactos */}
+          <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-surface-container-low/55 border border-surface-container-high/50">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-on-surface-variant">Saldo inicial</p>
+              <p className="font-mono text-xs font-bold text-on-surface tabular-nums mt-0.5 truncate">
+                {money(cuenta.saldo_inicial)}
+              </p>
+            </div>
+            <div className="min-w-0 pl-3 border-l border-surface-container-high/60">
+              <p className="text-[11px] font-medium text-on-surface-variant">Apertura</p>
+              <p className="font-mono text-xs font-semibold text-on-surface mt-0.5 truncate">
+                {cuenta.created_at ? formatDateEs(cuenta.created_at) : "—"}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* Acciones Rápidas */}
-        <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        {/* Barra de acciones */}
+        <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 bg-surface-container-low/40 border-t border-surface-container-high/60 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onEdit();
               }}
-              className="px-3 py-2 rounded-xl text-xs font-semibold border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial h-9 px-3 rounded-xl text-xs font-semibold border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Pencil className="w-3.5 h-3.5 shrink-0" />
               <span>Editar</span>
             </button>
             <button
@@ -4059,9 +4076,9 @@ function ModalDetalleCuenta({
                 onClose();
                 onDelete();
               }}
-              className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border border-rose-500/20 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial h-9 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>{cuenta.saldo > 0 ? "Archivar" : "Eliminar"}</span>
             </button>
           </div>
@@ -4072,9 +4089,9 @@ function ModalDetalleCuenta({
               onClose();
               onOpenMovement();
             }}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Nuevo movimiento</span>
           </button>
         </div>
@@ -4384,16 +4401,37 @@ function ModalPersonalizarColores({
   onSelectTheme: (cuentaId: string, themeId: string) => void;
   onClose: () => void;
 }) {
-  const currentAccount = cuentas.find((c) => c.id === selectedAccountId) ?? cuentas[0];
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const resolveThemeId = (account: Cuenta, index: number) => {
+    const raw = themeMap[account.id];
+    if (raw === "blue") return "ocean";
+    if (raw === "charcoal") return "obsidian";
+    return raw ?? ACCOUNT_CARD_THEMES[index % ACCOUNT_CARD_THEMES.length].id;
+  };
+
+  const currentIndex = Math.max(
+    0,
+    cuentas.findIndex((c) => c.id === selectedAccountId)
+  );
+  const currentAccount = cuentas[currentIndex] ?? cuentas[0];
   const activeThemeId = currentAccount
-    ? themeMap[currentAccount.id] === "blue"
-      ? "ocean"
-      : themeMap[currentAccount.id] === "charcoal"
-      ? "obsidian"
-      : themeMap[currentAccount.id] ?? "turquoise"
-    : "turquoise";
-  const activeTheme = ACCOUNT_CARD_THEMES.find((t) => t.id === activeThemeId) ?? ACCOUNT_CARD_THEMES[0];
-  const TipoIcon = currentAccount ? TIPO_CONFIG[currentAccount.tipo]?.icon ?? Landmark : Landmark;
+    ? resolveThemeId(currentAccount, currentIndex)
+    : ACCOUNT_CARD_THEMES[0].id;
+  const activeTheme =
+    ACCOUNT_CARD_THEMES.find((t) => t.id === activeThemeId) ?? ACCOUNT_CARD_THEMES[0];
+  const TipoIcon = currentAccount
+    ? TIPO_CONFIG[currentAccount.tipo]?.icon ?? Landmark
+    : Landmark;
+  const tipoLabel = currentAccount
+    ? TIPO_CONFIG[currentAccount.tipo]?.label ?? currentAccount.tipo
+    : "";
 
   return (
     <motion.div
@@ -4401,134 +4439,164 @@ function ModalPersonalizarColores({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 select-none"
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 14 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 14 }}
-        transition={{ type: "spring", damping: 25, stiffness: 350 }}
-        className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-5 max-h-[92vh] overflow-y-auto select-text"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Estilo de tarjetas"
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 20, scale: 0.98 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="bg-surface-container-lowest border-t sm:border border-surface-container-high/80 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden select-text"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Palette className="w-4 h-4" />
-            </span>
-            <div>
-              <h2 className="font-heading text-lg font-bold text-on-surface">Personalizar colores de cuentas</h2>
-              <p className="text-xs text-on-surface-variant">Estilos vibrantes y armónicos inspirados en la estética de FinPal.</p>
-            </div>
+        <div className="h-[3px] w-full transition-colors duration-200" style={{ backgroundColor: activeTheme.dot }} />
+
+        <div className="flex justify-center sm:hidden pt-2.5 -mb-1" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-outline-variant/60" />
+        </div>
+
+        {/* Encabezado */}
+        <div className="px-5 pt-4 pb-3.5 border-b border-surface-container-high/60 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-heading text-base sm:text-lg font-bold text-on-surface leading-tight">
+              Estilo de tarjetas
+            </h2>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              Asigna un acento visual a cada cuenta para distinguirlas al instante.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            aria-label="Cerrar selector de estilo"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Selector de cuenta si hay más de 1 */}
-        {cuentas.length > 1 && (
-          <div>
-            <label className="block text-xs font-semibold text-on-surface mb-2">Selecciona la cuenta a personalizar:</label>
-            <div className="flex flex-wrap gap-2">
-              {cuentas.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => onSelectAccount(c.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                    currentAccount?.id === c.id
-                      ? "bg-primary text-on-primary border-primary shadow-xs"
-                      : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant border-outline/15"
-                  }`}
-                >
-                  {c.nombre}
-                </button>
-              ))}
+        {/* Cuerpo */}
+        <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
+          {/* Selector de cuenta */}
+          {cuentas.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {cuentas.map((c, idx) => {
+                const isSelected = currentAccount?.id === c.id;
+                const cThemeId = resolveThemeId(c, idx);
+                const cDot =
+                  ACCOUNT_CARD_THEMES.find((t) => t.id === cThemeId)?.dot ??
+                  ACCOUNT_CARD_THEMES[0].dot;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectAccount(c.id)}
+                    className={`h-8 px-3 rounded-xl text-xs font-semibold border inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      isSelected
+                        ? "border-primary/45 bg-primary/8 text-on-surface shadow-2xs"
+                        : "border-surface-container-high/70 bg-surface-container-low/50 hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: cDot }}
+                    />
+                    <span>{c.nombre}</span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Vista previa en vivo de la tarjeta */}
-        {currentAccount && (
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-on-surface-variant">Vista previa en tiempo real:</span>
-              <span className="text-[11px] text-primary font-medium">{activeTheme.name}</span>
-            </div>
-            <div className={`relative rounded-2xl border p-4 shadow-xs transition-all overflow-hidden ${activeTheme.cardCls} bg-surface-container-lowest/90 dark:bg-surface-container-low/40`}>
+          {/* Vista previa fiel a la tarjeta real */}
+          {currentAccount && (
+            <div className="rounded-2xl border border-surface-container-high/80 bg-surface-container-low/35 overflow-hidden">
               <div
-                className={`absolute -top-10 -right-10 w-24 h-24 rounded-full blur-xl pointer-events-none opacity-40 ${activeTheme.glowCls}`}
+                className="h-[3px] w-full transition-colors duration-200"
+                style={{ backgroundColor: activeTheme.dot }}
               />
-              <div className="flex items-center justify-between gap-2 relative">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${activeTheme.iconCls}`}>
-                    <TipoIcon className="w-4 h-4" />
+              <div className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${activeTheme.iconCls}`}
+                    >
+                      <TipoIcon className="w-4 h-4" />
+                    </div>
+                    <p className="font-heading text-sm font-bold text-on-surface truncate tracking-tight">
+                      {currentAccount.nombre}
+                    </p>
                   </div>
-                  <p className="font-heading text-sm font-bold text-on-surface truncate tracking-tight">{currentAccount.nombre}</p>
+                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant shrink-0">
+                    {currentAccount.codigo_moneda}
+                  </span>
                 </div>
-                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-surface-container/70 border border-surface-container-high/60 text-on-surface-variant shrink-0">
-                  {currentAccount.codigo_moneda}
-                </span>
-              </div>
-              <p className="font-mono text-2xl font-extrabold text-on-surface mt-3 tracking-tight">{money(currentAccount.saldo)}</p>
-              <div className="mt-3 pt-2.5 border-t border-surface-container-high/40 flex items-center justify-between text-[11px]">
-                <span className={`inline-flex items-center font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded-md border ${activeTheme.badgeCls}`}>
-                  {currentAccount.tipo}
-                </span>
-                <span className="font-semibold text-primary inline-flex items-center gap-0.5">
-                  <span>Detalles</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
+
+                <div className="mt-3.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant block">
+                    Saldo disponible
+                  </span>
+                  <p className="font-mono text-2xl font-extrabold text-on-surface tracking-tight tabular-nums mt-0.5">
+                    {money(currentAccount.saldo)}
+                  </p>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-surface-container-high/50 flex items-center justify-between text-[11px]">
+                  <span className="text-on-surface-variant font-medium">{tipoLabel}</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-on-surface-variant">
+                    <span>Detalles</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Opciones predefinidas vibrantes */}
-        <div>
-          <label className="block text-xs font-semibold text-on-surface mb-2">Elige un estilo predefinido:</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {ACCOUNT_CARD_THEMES.map((t) => {
-              const isSelected = activeThemeId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => currentAccount && onSelectTheme(currentAccount.id, t.id)}
-                  className={`p-3 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/30 shadow-xs"
-                      : "border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container-low"
-                  }`}
-                >
-                  <span
-                    className="w-4 h-4 rounded-full shrink-0 mt-0.5 ring-2 ring-white/80 dark:ring-black/40 shadow-xs"
-                    style={{ backgroundColor: t.dot }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-xs text-on-surface block truncate">{t.name}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
-                    </div>
-                    <span className="text-[11px] text-on-surface-variant block mt-0.5 line-clamp-1">{t.description}</span>
-                  </div>
-                </button>
-              );
-            })}
+          {/* Paleta compacta */}
+          <div className="space-y-2">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-on-surface-variant">
+              Color de acento
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {ACCOUNT_CARD_THEMES.map((t) => {
+                const isSelected = activeThemeId === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => currentAccount && onSelectTheme(currentAccount.id, t.id)}
+                    className={`h-10 px-3 rounded-xl border inline-flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer min-w-0 ${
+                      isSelected
+                        ? "border-primary/50 bg-primary/8 ring-1 ring-primary/20 text-on-surface shadow-2xs"
+                        : "border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full shrink-0"
+                      style={{ backgroundColor: t.dot }}
+                    />
+                    <span className="truncate flex-1 text-left">{t.name}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-surface-container-high/60 flex justify-end">
+        {/* Pie */}
+        <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 bg-surface-container-low/40 border-t border-surface-container-high/60 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-on-surface-variant">
+            Se guarda automáticamente
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             Listo
           </button>
@@ -4557,13 +4625,24 @@ function CuentasView({
   const [cuentaAEliminar, setCuentaAEliminar] = useState<Cuenta | null>(null);
   const [cuentaDetalle, setCuentaDetalle] = useState<Cuenta | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showArchivadas, setShowArchivadas] = useState(false);
+  const [activeTab, setActiveTab] = useState<"activas" | "archivadas">("activas");
+  const [archivadasLoaded, setArchivadasLoaded] = useState(false);
   const [cuentasArchivadas, setCuentasArchivadas] = useState<Cuenta[]>([]);
   const [loadingArchivadas, setLoadingArchivadas] = useState(false);
 
   const totalLiquidez = useMemo(() => {
     return cuentas.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0);
   }, [cuentas]);
+
+  const cuentaPrincipal = useMemo(() => {
+    if (cuentas.length === 0) return null;
+    const sorted = [...cuentas].sort((a, b) => (Number(b.saldo) || 0) - (Number(a.saldo) || 0));
+    const top = sorted[0];
+    const saldoTop = Number(top.saldo) || 0;
+    if (saldoTop <= 0) return null;
+    const pct = totalLiquidez > 0 ? Math.round((saldoTop / totalLiquidez) * 100) : null;
+    return { nombre: top.nombre, pct };
+  }, [cuentas, totalLiquidez]);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>(cuentas[0]?.id ?? "");
   const [themeMap, setThemeMap] = useState<Record<string, string>>(() => {
@@ -4583,6 +4662,7 @@ function CuentasView({
     try {
       const data = await getCuentasArchivadasConSaldo(espacioId);
       setCuentasArchivadas(data);
+      setArchivadasLoaded(true);
     } catch (err) {
       console.error("Error al cargar cuentas archivadas:", err);
     } finally {
@@ -4590,10 +4670,9 @@ function CuentasView({
     }
   }, [espacioId]);
 
-  const toggleArchivadas = async () => {
-    const nextState = !showArchivadas;
-    setShowArchivadas(nextState);
-    if (nextState) {
+  const handleSelectTab = async (tab: "activas" | "archivadas") => {
+    setActiveTab(tab);
+    if (tab === "archivadas") {
       await cargarArchivadas();
     }
   };
@@ -4608,7 +4687,7 @@ function CuentasView({
       } else if ("success" in res && res.success) {
         setSuccessNotice(res.message);
         await loadData();
-        if (showArchivadas) {
+        if (activeTab === "archivadas" || archivadasLoaded) {
           await cargarArchivadas();
         }
       }
@@ -4669,130 +4748,241 @@ function CuentasView({
         transition={{ duration: 0.22 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div>
           <h1 className="font-heading text-2xl font-extrabold text-on-surface">Cuentas y Billeteras</h1>
-          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shadow-2xs tabular-nums">
-            Total: {money(totalLiquidez)}
-          </span>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            Saldos disponibles, bancos, efectivo y billeteras digitales activas.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
-          {showArchivadas || cuentasArchivadas.length > 0 ? (
-            <button
-              type="button"
-              onClick={toggleArchivadas}
-              className={`px-3 py-2 rounded-xl border text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showArchivadas
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                  : "border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface"
-              }`}
-            >
-              <Archive className="w-3.5 h-3.5" />
-              <span>{showArchivadas ? "Ocultar" : "Archivadas"}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={toggleArchivadas}
-              className="px-3 py-2 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="Ver cuentas archivadas"
-            >
-              <Archive className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Archivadas</span>
-            </button>
-          )}
-
           {cuentas.length > 0 && (
             <button
               type="button"
               onClick={() => handleOpenColorModal()}
-              className="p-2 sm:px-3 sm:py-2 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-9 w-9 sm:w-auto sm:px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
               title="Personalizar colores de tarjetas"
             >
-              <Palette className="w-3.5 h-3.5 text-primary" />
+              <Palette className="w-4 h-4 text-primary shrink-0" />
               <span className="hidden sm:inline">Estilo</span>
             </button>
           )}
 
           <button
-            className="px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             onClick={openModal}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Nueva cuenta</span>
           </button>
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {cuentas.length === 0 && (
-          <div className="py-12 px-4 rounded-2xl border-2 border-dashed border-surface-container-high/70 bg-surface-container-lowest/40 text-center col-span-full max-w-md mx-auto">
-            <div className="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto mb-2.5">
-              <WalletCards className="w-5 h-5" />
+      {cuentas.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22 }}
+          className="bg-surface-container-lowest border border-surface-container-high/80 rounded-2xl px-5 py-4 sm:px-6 sm:py-5 shadow-2xs flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+              Liquidez total disponible
+            </p>
+            <div className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-on-surface mt-1 truncate">
+              {money(totalLiquidez)}
             </div>
-            <p className="text-sm font-bold text-on-surface">Sin cuentas activas</p>
-            <p className="text-xs text-on-surface-variant mt-1">Registra tu primera cuenta o billetera para controlar tu liquidez.</p>
-            <button
-              type="button"
-              onClick={openModal}
-              className="mt-3.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Crear primera cuenta</span>
-            </button>
           </div>
-        )}
-        {cuentas.map((c, i) => (
-          <AccountCardItem
-            key={c.id}
-            c={c}
-            index={i}
-            tipoLabel={TIPO_LABELS[c.tipo] ?? c.tipo}
-            themeId={themeMap[c.id] ?? ACCOUNT_CARD_THEMES[i % ACCOUNT_CARD_THEMES.length].id}
-            onEdit={(cuenta) => setCuentaAEditar(cuenta)}
-            onDelete={(cuenta) => setCuentaAEliminar(cuenta)}
-            onOpenDetails={(cuenta) => setCuentaDetalle(cuenta)}
-          />
-        ))}
+
+          <div className="flex flex-wrap items-center gap-5 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-surface-container-high/60 shrink-0">
+            <div>
+              <p className="text-[11px] font-medium text-on-surface-variant">Cuentas activas</p>
+              <p className="text-sm font-bold text-on-surface tabular-nums mt-0.5">
+                {cuentas.length} {cuentas.length === 1 ? "cuenta" : "cuentas"}
+              </p>
+            </div>
+
+            {cuentaPrincipal && (
+              <div className="pl-5 sm:pl-6 border-l border-surface-container-high/70 max-w-[200px]">
+                <p className="text-[11px] font-medium text-on-surface-variant">Mayor saldo</p>
+                <p className="text-sm font-bold text-on-surface mt-0.5 truncate tabular-nums">
+                  {cuentaPrincipal.nombre}
+                  {cuentaPrincipal.pct !== null && (
+                    <span className="font-mono text-xs font-semibold text-on-surface-variant ml-1.5">
+                      {cuentaPrincipal.pct}%
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      <div className="flex items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Estado de cuentas"
+          className="inline-flex items-center gap-1 bg-surface-container-low p-1 rounded-xl border border-surface-container-high/50"
+        >
+          {(
+            [
+              { id: "activas" as const, label: "Activas", count: cuentas.length },
+              {
+                id: "archivadas" as const,
+                label: "Archivadas",
+                count: archivadasLoaded ? cuentasArchivadas.length : null,
+              },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleSelectTab(tab.id)}
+                className={`relative h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? "text-on-surface"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="cuentas-active-tab-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-2xs border border-surface-container-high/60"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  {tab.id === "archivadas" && <Archive className="w-3.5 h-3.5 shrink-0 opacity-75" />}
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span
+                      className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums leading-none ${
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "bg-surface-container text-on-surface-variant"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {showArchivadas && (
-        <div className="mt-8 pt-6 border-t border-surface-container-high/60 space-y-4">
-          <div className="flex items-center gap-2">
-            <Archive className="w-4 h-4 text-amber-500" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-on-surface">Cuentas Archivadas / Inactivas</h2>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-medium">
-              {cuentasArchivadas.length}
-            </span>
-          </div>
-          <p className="text-xs text-on-surface-variant">
-            Estas cuentas ya no se muestran en los selectores de nuevos movimientos ni préstamos, pero conservan su historial contable. Puedes reactivarlas en cualquier momento.
-          </p>
-
-          {loadingArchivadas ? (
-            <div className="flex items-center justify-center py-8 text-on-surface-variant gap-2 text-xs">
-              <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              <span>Cargando cuentas archivadas...</span>
-            </div>
-          ) : cuentasArchivadas.length === 0 ? (
-            <p className="text-xs text-on-surface-variant py-4 italic">No tienes ninguna cuenta archivada.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {cuentasArchivadas.map((c, i) => (
-                <AccountCardItem
-                  key={c.id}
-                  c={c}
-                  index={i}
-                  tipoLabel={TIPO_LABELS[c.tipo] ?? c.tipo}
-                  themeId="charcoal"
-                  isArchived={true}
-                  onReactivate={handleReactivarCuenta}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {activeTab === "activas" ? (
+          <motion.div
+            key="cuentas-activas"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
+            {cuentas.length === 0 && (
+              <div className="py-12 px-4 rounded-2xl border-2 border-dashed border-surface-container-high/70 bg-surface-container-lowest/40 text-center col-span-full max-w-md mx-auto">
+                <div className="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto mb-2.5">
+                  <WalletCards className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-bold text-on-surface">Sin cuentas activas</p>
+                <p className="text-xs text-on-surface-variant mt-1">Registra tu primera cuenta o billetera para controlar tu liquidez.</p>
+                <button
+                  type="button"
+                  onClick={openModal}
+                  className="mt-3.5 h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>Crear primera cuenta</span>
+                </button>
+              </div>
+            )}
+            {cuentas.map((c, i) => (
+              <AccountCardItem
+                key={c.id}
+                c={c}
+                index={i}
+                tipoLabel={TIPO_LABELS[c.tipo] ?? c.tipo}
+                themeId={themeMap[c.id] ?? ACCOUNT_CARD_THEMES[i % ACCOUNT_CARD_THEMES.length].id}
+                onEdit={(cuenta) => setCuentaAEditar(cuenta)}
+                onDelete={(cuenta) => setCuentaAEliminar(cuenta)}
+                onOpenDetails={(cuenta) => setCuentaDetalle(cuenta)}
+              />
+            ))}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="cuentas-archivadas"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-4"
+          >
+            {loadingArchivadas ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 skeleton-shimmer" aria-busy="true" aria-label="Cargando cuentas archivadas">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-40 bg-surface-container-lowest/90 rounded-2xl border border-surface-container-high/70 p-4 sm:p-5 flex flex-col justify-between shadow-2xs"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-surface-container" />
+                          <div className="h-5 w-32 bg-surface-container-high rounded-md" />
+                        </div>
+                        <div className="h-5 w-12 rounded-md bg-surface-container/70 border border-surface-container-high/60" />
+                      </div>
+                      <div className="h-7 sm:h-8 w-40 bg-surface-container-high rounded-lg mt-3.5" />
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-surface-container-high/40 flex items-center justify-between">
+                      <div className="h-5 w-20 rounded-md bg-surface-container" />
+                      <div className="h-4 w-16 rounded bg-primary/20" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : cuentasArchivadas.length === 0 ? (
+              <div className="py-12 px-4 rounded-2xl border border-dashed border-surface-container-high/80 bg-surface-container-lowest/40 text-center max-w-md mx-auto">
+                <div className="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto mb-2.5">
+                  <Archive className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-bold text-on-surface">Sin cuentas archivadas</p>
+                <p className="text-xs text-on-surface-variant mt-1">
+                  Las cuentas que archives conservarán su historial contable y podrás reactivarlas aquí.
+                </p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-on-surface-variant">
+                  Estas cuentas no aparecen en selectores de nuevos movimientos, pero conservan su historial y puedes reactivarlas cuando quieras.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {cuentasArchivadas.map((c, i) => (
+                    <AccountCardItem
+                      key={c.id}
+                      c={c}
+                      index={i}
+                      tipoLabel={TIPO_LABELS[c.tipo] ?? c.tipo}
+                      themeId="charcoal"
+                      isArchived={true}
+                      onReactivate={handleReactivarCuenta}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {modalColoresOpen && (
@@ -4975,7 +5165,7 @@ function MovimientosView({
   const [otrosMenuOpen, setOtrosMenuOpen] = useState(false);
   const otrosMenuRef = useRef<HTMLDivElement>(null);
   const [pagina, setPagina] = useState(1);
-  const [porPagina, setPorPagina] = useState(12);
+  const [porPagina, setPorPagina] = useState(9);
   const [movimientoAEliminar, setMovimientoAEliminar] = useState<Movimiento | null>(null);
   const [isEliminando, setIsEliminando] = useState(false);
   const [mostrarAuditoria, setMostrarAuditoria] = useState(false);
@@ -5103,7 +5293,7 @@ function MovimientosView({
           <button
             type="button"
             onClick={() => setMostrarAuditoria(true)}
-            className="flex-1 sm:flex-initial h-10 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             title="Ver historial de cobros revertidos y movimientos eliminados"
             aria-label="Historial de eliminaciones"
           >
@@ -5113,7 +5303,7 @@ function MovimientosView({
           </button>
           <button
             type="button"
-            className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             onClick={openModal}
             aria-label="Registrar movimiento"
           >
@@ -5679,58 +5869,13 @@ function MovimientosView({
         espacioId={espacioId}
       />
 
-      {/* Barra de Paginación Moderna */}
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, delay: 0.08 }}
-        className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-on-surface-variant"
-      >
-        <div className="flex items-center gap-2">
-          <span>
-            Mostrando <strong className="text-on-surface">{filtrados.length === 0 ? 0 : inicio + 1}</strong>–<strong className="text-on-surface">{Math.min(inicio + porPagina, filtrados.length)}</strong> de <strong className="text-on-surface">{filtrados.length}</strong> movimientos
-          </span>
-          <span className="text-on-surface-variant/40">·</span>
-          <select
-            value={porPagina}
-            onChange={(e) => {
-              setPorPagina(Number(e.target.value));
-              setPagina(1);
-            }}
-            className="bg-surface-container-low border border-surface-container-high/60 rounded-xl pl-2.5 pr-8 py-1.5 text-xs text-on-surface cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value={12}>12 por página</option>
-            <option value={24}>24 por página</option>
-            <option value={48}>48 por página</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium">
-            Página {paginaClamped} de {totalPaginas}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setPagina((p) => Math.max(1, p - 1))}
-              disabled={paginaClamped <= 1}
-              className="p-1.5 rounded-lg border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
-              title="Página anterior"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
-              disabled={paginaClamped >= totalPaginas}
-              className="p-1.5 rounded-lg border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
-              title="Página siguiente"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </motion.div>
+      <PaginationBar
+        totalItems={filtrados.length}
+        page={paginaClamped}
+        pageSize={porPagina}
+        onPageChange={setPagina}
+        onPageSizeChange={setPorPagina}
+      />
     </div>
   );
 }
@@ -6251,9 +6396,9 @@ function ConfiguracionView({
                 setErrorEliminarCuenta(null);
                 setMostrarModalEliminarCuenta(true);
               }}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-error/40 bg-error-container/30 hover:bg-error-container/60 text-error text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl border border-error/40 bg-error-container/30 hover:bg-error-container/60 text-error text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4 shrink-0" />
               <span>Eliminar cuenta</span>
             </button>
           </div>
@@ -6339,7 +6484,7 @@ function ConfiguracionView({
                       type="button"
                       disabled={eliminandoCuenta}
                       onClick={() => setMostrarModalEliminarCuenta(false)}
-                      className="flex-1 h-10 px-4 rounded-xl border border-surface-container-high text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer"
+                      className="flex-1 h-9 px-4 rounded-xl border border-surface-container-high text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer inline-flex items-center justify-center whitespace-nowrap"
                     >
                       Cancelar
                     </button>
@@ -6358,7 +6503,7 @@ function ConfiguracionView({
                           setEliminandoCuenta(false);
                         }
                       }}
-                      className="flex-1 h-10 px-4 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                      className="flex-1 h-9 px-4 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       {eliminandoCuenta ? (
                         <>

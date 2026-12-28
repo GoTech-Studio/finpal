@@ -443,7 +443,7 @@ export function ReportesBiDashboard({
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container text-xs font-semibold border border-surface-container-high/60 transition-colors cursor-pointer whitespace-nowrap"
             title="Configurar y añadir indicadores al reporte"
           >
             <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
@@ -869,7 +869,7 @@ export function ReportesBiDashboard({
                 <button
                   type="button"
                   onClick={() => setModalPersonalizar(false)}
-                  className="h-8 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Listo
                 </button>
