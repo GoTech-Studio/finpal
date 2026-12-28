@@ -569,7 +569,7 @@ function getDefaultWidgets(tipoEspacio: TipoEspacio = "mixto"): WidgetItem[] {
     {
       id: "regla_presupuesto",
       label: "Regla de presupuesto",
-      description: "Distribución 50/30/20 o 60/20/20 de tus ingresos",
+      description: "Distribución automática 50/30/20 o 60/20/20 de tus ingresos",
       visible: true,
     },
     {
@@ -1335,6 +1335,7 @@ function DashboardView({
                 return (
                   <BudgetRuleWidget
                     movimientos={movimientos}
+                    zonaHoraria={zonaHoraria}
                     compact
                   />
                 );
