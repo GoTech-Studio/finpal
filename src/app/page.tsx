@@ -8,7 +8,6 @@ import { FeaturesBento } from "@/components/landing/features-bento";
 import { FaqAccordion } from "@/components/landing/faq-and-legal";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingLegalProvider } from "@/components/landing/landing-legal-provider";
-import { Snowfall } from "@/components/snowfall";
 import { faqs, GITHUB_WEB_URL } from "@/components/landing/landing-data";
 
 export default function Home() {
@@ -18,7 +17,6 @@ export default function Home() {
 
   return (
     <LandingLegalProvider>
-      <Snowfall />
       <div className="min-h-screen bg-surface text-on-surface antialiased flex flex-col selection:bg-primary-container selection:text-on-primary-container">
         <LandingHeader />
 

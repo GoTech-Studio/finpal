@@ -7,7 +7,6 @@ import { motion, MotionConfig } from "motion/react";
 import { ArrowLeft, Lock, ReceiptText, ShieldCheck, WalletCards } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Snowfall } from "@/components/snowfall";
 
 const pillars = [
   {
@@ -33,7 +32,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Snowfall />
       <div className="min-h-dvh w-full bg-surface text-on-surface antialiased flex flex-col lg:grid lg:grid-cols-12 selection:bg-primary-fixed selection:text-on-primary-fixed">
         {/* ─── COLUMNA IZQUIERDA (Desktop Split-Screen Minimalista) ─── */}
         <aside className="hidden lg:flex lg:col-span-5 relative flex-col justify-between bg-surface-container-low/75 border-r border-surface-container-high/70 overflow-hidden">

@@ -104,32 +104,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .auth-page-enter,
-  .auth-page-enter-delayed,
-  .finpal-snowflake {
+  .auth-page-enter-delayed {
     animation: none !important;
   }
-  .finpal-snowflake {
-    display: none;
-  }
-}
-
-@keyframes finpal-snowfall {
-  0% {
-    transform: translate3d(0, -16px, 0);
-  }
-  50% {
-    transform: translate3d(var(--snow-drift, 16px), 52vh, 0);
-  }
-  100% {
-    transform: translate3d(0, 105dvh, 0);
-  }
-}
-
-.finpal-snowflake {
-  will-change: transform;
-  animation-name: finpal-snowfall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
 }
 
 @layer base {
